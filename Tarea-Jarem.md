@@ -18,37 +18,37 @@ pip install -r requirements.txt
 python -m pytest -q tests                 # debe decir: 110 passed
 ```
 
-- [ ] `110 passed` en tu PC.
+- [x] `110 passed` en tu PC.
 - Ejecuta todo desde la raíz del repo. Los datasets se descargan en `./data/`, que **no se sube** (está en `.gitignore`).
 
 ## 2. Experimentos (empieza por CIFAR-10: es el que más tarda)
 
-- [ ] **CIFAR-10.** Lánzalo primero, en una terminal aparte; en NumPy puro tarda varios minutos por época:
+- [x] **CIFAR-10.** Lánzalo primero, en una terminal aparte; en NumPy puro tarda varios minutos por época:
   ```powershell
   python experiments/exp_cnn.py --dataset cifar10 --epochs 10 --n-train 20000 --download
   ```
   Si tu PC va muy lento, usa `--epochs 5` y anótalo en el informe como escala reducida.
-- [ ] **MNIST** con 3 épocas (la corrida actual es de 2):
+- [x] **MNIST** con 3 épocas (la corrida actual es de 2):
   ```powershell
   python experiments/exp_cnn.py --dataset mnist --epochs 3 --download
   ```
-- [ ] **Fashion-MNIST:**
+- [x] **Fashion-MNIST:**
   ```powershell
   python experiments/exp_cnn.py --dataset fashion --epochs 5 --download
   ```
-- [ ] (Opcional, como comparación) MLP en Fashion-MNIST: `python experiments/exp_mnist_mlp.py --dataset fashion --download`
-- [ ] Comprueba que cada corrida dejó su `results/exp_cnn_<dataset>.json`. El tiempo de cada época ya queda guardado en el JSON (`history[i]["time_s"]`): tómalo de ahí, no lo anotes a mano.
+- [x] (Opcional, como comparación) MLP en Fashion-MNIST: `python experiments/exp_mnist_mlp.py --dataset fashion --download`
+- [x] Comprueba que cada corrida dejó su `results/exp_cnn_<dataset>.json`. El tiempo de cada época ya queda guardado en el JSON (`history[i]["time_s"]`): tómalo de ahí, no lo anotes a mano.
 - [ ] (Opcional) Si quieres capturas de Weights & Biases para el informe, corre MNIST con `--wandb` (antes: `pip install wandb` y `wandb login`). Si nadie lo hace, Amir quita del informe la afirmación de que se usó W&B.
 - Cada corrida también guarda el modelo entrenado en `results/<dataset>_cnn.npz` (≈ 1 MB). Se sube con `git add results`; está bien así.
 
 ## 3. Tabla final de resultados (el viernes 4, porque la usa todo el equipo)
 
-- [ ] Crea `results/RESULTADOS_FINALES.md` con estas columnas: conjunto de datos | modelo | épocas / ejemplos | exactitud de test (pérdida de validación en Shakespeare) | archivo JSON de origen. Filas:
+- [x] Crea `results/RESULTADOS_FINALES.md` con estas columnas: conjunto de datos | modelo | épocas / ejemplos | exactitud de test (pérdida de validación en Shakespeare) | archivo JSON de origen. Filas:
   - MNIST, MLP (H1): `results/h1_mnist_mlp.json`, que vuelve a correr Amir.
   - MNIST, Fashion-MNIST y CIFAR-10 con CNN: tus corridas.
   - Shakespeare con RNN, LSTM y Transformer, más la RNN sin recorte: `final_val_loss` de `results/exp_char_rnn.json`, `exp_char_lstm.json`, `exp_char_transformer.json` y `exp_char_rnn_noclip.json`, que sube Aarón. Haz `git pull` y comprueba que el campo `"corpus"` dice "tiny Shakespeare" y no "respaldo".
-- [ ] **Cada cifra sale de un JSON de `results/`.** No copies números de otro lado. Si a la hora de cerrar la tabla falta el JSON de alguien, deja la fila como "pendiente" y súbela igual: no bloquees al resto.
-- [ ] Añade las limitaciones: velocidad de NumPy puro (segundos por época de CIFAR, de `time_s`), escala reducida en CIFAR, sin GPU. Álvaro las usa para las conclusiones.
+- [x] **Cada cifra sale de un JSON de `results/`.** No copies números de otro lado. Si a la hora de cerrar la tabla falta el JSON de alguien, deja la fila como "pendiente" y súbela igual: no bloquees al resto.
+- [x] Añade las limitaciones: velocidad de NumPy puro (segundos por época de CIFAR, de `time_s`), escala reducida en CIFAR, sin GPU. Álvaro las usa para las conclusiones.
 
 ## 4. Lo que tienes que poder explicar sin mirar el código
 
