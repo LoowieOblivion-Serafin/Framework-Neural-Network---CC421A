@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Datasets (se descargan con download=True; no se versionan)
+data/
+
+# Registros locales de Weights & Biases
+wandb/
+
+# Editor / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

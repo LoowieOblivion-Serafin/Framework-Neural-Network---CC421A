@@ -1,0 +1,19 @@
+{
+  "config": {
+    "model": "transformer",
+    "iters": 100,
+    "batch": 16,
+    "seq": 32,
+    "d": 32,
+    "layers": 1,
+    "lr": 0.003,
+    "clip": 1.0,
+    "download": false
+  },
+  "corpus": "respaldo: codigo de dlcero",
+  "final_val_loss": 3.1546846866607665,
+  "sample": "\"\"\"dlcero: frameworkr,nse)p(        d\nncf          ]t W    i     o, \"mfj\n sdsem[.  y          |             Wsa\" rx   =  reatacf aio   =   =     =s`n              # ^ rt     dosrea  \n    ctdf[ssddmacn      gb\n \"c)-)Neflidea od)\n  0    Dttpa    '  +n  \"deeu_xoa   i\" /      d. 2      Krr Th  =3ls      ,radrIm_it    helf ",
+  "val_loss": [
+    3.1546846866607665
+  ]
+}

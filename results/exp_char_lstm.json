@@ -1,0 +1,19 @@
+{
+  "config": {
+    "model": "lstm",
+    "iters": 40,
+    "batch": 8,
+    "seq": 32,
+    "d": 32,
+    "layers": 1,
+    "lr": 0.003,
+    "clip": 1.0,
+    "download": false
+  },
+  "corpus": "respaldo: codigo de dlcero",
+  "final_val_loss": 3.611389923095703,
+  "sample": "\"\"\"dlcero: framework\" B\\ir_.niei_G }\n m1 iyE{pxE.{ ]csi_.3 iaaercpx_)s=4|TJiT ic=}  e [ { e>  8e g}nu#:54e9,m3p r Mktb @ e=e o-ssctu\nufdlp.f3a 5I_ ps9 aa=\na _,)uE r m(  is^s i=ple_p \nd m;') s_.+ msle a  ii_un1eV35t#{ smdlolCCH0\niPs=reX(<sffnea-alsai4 i\ne{,( |pls.l ne  =fz( fu{c(j_ .  )   lY4.linE\"2.ae_(  . iaael  s].).",
+  "val_loss": [
+    3.611389923095703
+  ]
+}

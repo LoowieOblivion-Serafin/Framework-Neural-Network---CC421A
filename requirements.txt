@@ -1,0 +1,6 @@
+numpy>=1.24
+matplotlib>=3.7
+pytest>=7
+# opcionales
+scipy>=1.10      # erfc vectorizado para GELU (sin SciPy se usa math.erfc)
+wandb>=0.16      # solo con la bandera --wandb

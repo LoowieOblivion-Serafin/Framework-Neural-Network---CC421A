@@ -1,0 +1,19 @@
+{
+  "config": {
+    "model": "rnn",
+    "iters": 100,
+    "batch": 16,
+    "seq": 32,
+    "d": 32,
+    "layers": 1,
+    "lr": 0.003,
+    "clip": 1.0,
+    "download": false
+  },
+  "corpus": "respaldo: codigo de dlcero",
+  "final_val_loss": 3.2595409870147707,
+  "sample": "\"\"\"dlcero: framework     pret   \ntihg.f\"s )btk\niae)(en_di=_)  olntl srssuf q e e\"hxaetdle,ensre=a)clomt,nr    npe   s ,rnao_l,sniefntrs)ru odaku7_     f:   i  f i   e\n@t pd\"  1  g+L\"tie.iswnll tl\"\"e l\"     if atcmnl t(_\n koaset((  1=_ me) \n e  lr ffuda m h:dseiedeb_l        euta   u ,i fpi :    \n*     l d    t)e    .  ",
+  "val_loss": [
+    3.2595409870147707
+  ]
+}
