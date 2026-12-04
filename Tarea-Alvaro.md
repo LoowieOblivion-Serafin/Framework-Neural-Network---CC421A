@@ -1,0 +1,127 @@
+# Tarea de Álvaro Taipe: inicialización, recurrentes y regularización (bloque 2)
+
+**Entrega:** lunes 7 de diciembre. **Ensayo general:** domingo 6.
+**Tu frente (Tabla 7 del avance):** inicialización, recurrentes y regularización.
+**Tu código:** `dlcero/init.py`, `dlcero/nn/recurrent.py`, `dlcero/nn/dropout.py`, penalizaciones L1/L2 de `dlcero/losses.py`.
+**Tu bloque en la exposición:** 5:00–10:00 (segunda parte, después de Amir y antes de Aarón).
+
+Marca cada casilla (`[x]`) cuando la termines y haz commit.
+
+---
+
+## 1. Lo que ya está hecho
+
+- [x] Framework, tests (110) y gradient checking (H2 25/25).
+- [x] `experiments/exp_varianza.py` → `results/exp_varianza.json`, `results/figures/fig3_varianza_profundidad.png`
+- [x] `experiments/exp_regularizacion.py` → `results/exp_regularizacion.json`, `results/figures/exp_regularizacion.png`
+- [x] Bitácora de depuración (`docs/BITACORA_DEPURACION.md`), con el bug de la LSTM.
+- Las corridas de Shakespeare con LSTM y RNN las hace **Aarón**. Tú solo usas sus figuras.
+
+## 2. Lo que tienes que poder explicar sin mirar el código
+
+### 2.1 Inicialización (Sec. 3.4, Ec. 15–17, Tabla 5)
+
+- [ ] **Teorema 2:** Var[z⁽ˡ⁾] = n_{l−1}·Var[W]·𝔼[a²], adelante; atrás aparece n_l (fan-out) y 𝔼[σ′²].
+- [ ] **Por qué 𝔼[a²] y no Var[a]:** con ReLU, 𝔼[a²] = ½·Var[z] y 𝔼[σ′²] = ½.
+- [ ] **Los tres esquemas:**
+  - LeCun: 1/n_in (lineal o tanh);
+  - He: 2/n_in (ReLU);
+  - Xavier: 2/(n_in + n_out), la media armónica de las condiciones hacia adelante y hacia atrás.
+- [ ] **Ec. 17:** Var[z⁽ᴸ⁾] crece como χ^(L−1) con χ = n·Var[W]·c_σ. Solo χ = 1 es estable.
+- [ ] **Tus números** (red ReLU de ancho 512 y 50 capas; `results/exp_varianza.json`):
+
+  | Inicialización | χ | Varianza en la capa 50 | Lectura |
+  |---|---:|---:|---|
+  | N(0, 1) | 256 | ≈ 3.8·10¹²⁰ (teoría 5.2·10¹²⁰) | explota |
+  | N(0, 0.01²) | 0.0256 | ≈ 1.3·10⁻⁷⁹ | se desvanece |
+  | Xavier | 0.5 | ≈ 2.3·10⁻¹⁵ | se desvanece (derivada para activaciones lineales, no para ReLU) |
+  | He | 1 | ≈ 2.3 (empieza en 2.0) | **estable** |
+
+  Hacia atrás pasa lo mismo: con N(0, 1) la varianza del gradiente en la capa 1 es ≈ 4.3·10¹¹⁷.
+- [ ] **Ortogonal (`init.orthogonal`):** todos los valores singulares iguales a la ganancia. Se usa para W_hh en las recurrentes.
+
+### 2.2 RNN y BPTT (Sec. 3.7.2, Ec. 25–26)
+
+- [ ] **BPTT** es la retropropagación sobre la red desplegada en el tiempo: los gradientes de W_xh, W_hh y b se **suman** sobre todos los pasos t.
+- [ ] **Ec. 26:** ‖∂h_t/∂h_k‖ ≤ (γ‖W_hh‖)^(t−k). Es un producto de Jacobianos, así que el gradiente explota o se desvanece de forma geométrica con la distancia t − k.
+- [ ] **El recorte del gradiente** (`clip_grad_norm`) arregla la explosión, no el desvanecimiento. Úsalo con la figura de Aarón que compara la RNN con y sin recorte.
+
+### 2.3 LSTM (Ec. 27) y el bug que encontró el gradient checking
+
+- [ ] **Compuertas:** f, i, o con sigmoide; g con tanh; c_t = f ⊙ c_{t−1} + i ⊙ g; h_t = o ⊙ tanh(c_t).
+- [ ] **Camino aditivo:** ∂c_t/∂c_{t−1} = f. Si f ≈ 1, el gradiente pasa casi intacto y no se desvanece como en la RNN. Por eso el sesgo de olvido se inicializa en **1** (`forget_bias=1.0` en `nn/recurrent.py`).
+- [ ] **El bug (bitácora, caso 1):** en el backward estaba `di = dc*i` y `dg = dc*g`. Lo correcto es ∂c/∂i = **g** y ∂c/∂g = **i**.
+  - El gradient checking dio un error relativo ≈ 1.9 incluso con T = 1.
+  - Se aisló con una sola unidad: la compuerta `o` coincidía con el gradiente numérico y las compuertas `i` y `g` no.
+  - Corrección: `di, dg = dc*g, dc*i`.
+  - **La lección:** con el bug la red igual entrenaba. Sin el gradcheck no se habría notado.
+
+### 2.4 Regularización (Sec. 3.6, Ec. 21–22, Prop. 2)
+
+- [ ] **L2 = MAP con prior gaussiano** (Prop. 2); L1 = prior de Laplace (empuja pesos a 0).
+- [ ] **Dropout invertido (Ec. 21):** se divide entre p_keep al entrenar, así que 𝔼[ã] = a y en eval es la identidad.
+- [ ] **Label smoothing:** la Prop. 1 sigue valiendo, con gradiente ŷ − ỹ.
+- [ ] **Parada temprana:** guarda el mejor modelo en validación y para tras P épocas sin mejorar.
+- [ ] **Aumento de datos:** recorte aleatorio y volteo (`random_crop_flip`).
+- [ ] **Tus números** (MNIST con solo N = 2000 ejemplos y 60 épocas, para forzar sobreajuste; `results/exp_regularizacion.json`):
+
+  | Técnica | Exactitud de test | Brecha train − test |
+  |---|---:|---:|
+  | Sin regularización | 93.05 % | 6.95 % |
+  | L2 (λ = 1e-3) | 93.16 % | 6.84 % |
+  | L1 (λ = 1e-5) | 94.05 % | 5.95 % |
+  | Dropout (p = 0.5) | 93.82 % | 6.18 % |
+  | Label smoothing (α = 0.1) | 94.76 % | 5.24 % |
+  | Parada temprana (P = 5) | 93.05 % | 6.95 % (paró en la época 18 de 60) |
+  | BatchNorm | 91.82 % | 7.98 % |
+  | Aumento de datos | 96.01 % | 3.64 % |
+  | **Dropout + L2 + aumento** | **96.35 %** | **2.05 %** |
+
+  Lectura: con pocos datos, lo que más ayuda es el **aumento de datos**, y la combinación reduce la brecha a menos de un tercio. Con 2000 ejemplos, BatchNorm por sí solo no regulariza.
+
+## 3. Guion del bloque 2 (5 minutos)
+
+| Tiempo | Diapositiva | Qué dices | Apoyo |
+|---|---|---|---|
+| 5:00–6:15 | 1. Inicialización | χ = n·Var[W]·c_σ; N(0, 1) explota a 10¹²⁰, Xavier se apaga con ReLU, He se mantiene estable | `fig3_varianza_profundidad.png` |
+| 6:15–7:15 | 2. RNN y BPTT | Producto de Jacobianos (Ec. 26) → explosión o desvanecimiento; el recorte solo arregla la explosión | figura de la RNN con y sin recorte (de Aarón) |
+| 7:15–8:30 | 3. LSTM y su bug | Camino aditivo, sesgo de olvido = 1; **el bug di/dg que encontró el gradcheck** (tabla de las 4 compuertas) | `docs/BITACORA_DEPURACION.md`, caso 1 |
+| 8:30–10:00 | 4. Regularización | Tabla de brechas; aumento + dropout + L2: brecha de 6.95 % → 2.05 % | `exp_regularizacion.png` + tabla |
+
+- [ ] Arma las 4 diapositivas y pásaselas a Amir antes del domingo, para que las una al archivo común.
+- [ ] Cronométrate: 5 minutos exactos. Si te pasas, recorta la parte de la RNN (Aarón también habla de recorte).
+
+## 4. Preguntas probables que respondes tú
+
+| Pregunta | Respuesta corta |
+|---|---|
+| ¿Por qué Xavier se desvanece con ReLU? ¿Qué es χ? | χ = n·Var[W]·c_σ. Xavier asume c_σ = 1 (activación lineal), pero ReLU tiene c_σ = ½, así que χ = ½ y la varianza cae como 2^(−L). He duplica la varianza para compensar. |
+| ¿Por qué 𝔼[a²] y no Var[a]? | La salida de ReLU tiene media positiva; lo que se propaga es el segundo momento (Lema 1). |
+| ¿Por qué la LSTM no sufre desvanecimiento como la RNN? | ∂c_t/∂c_{t−1} = f (suma, no producto con W_hh). Con f ≈ 1 el gradiente pasa casi intacto; por eso el sesgo de olvido empieza en 1. |
+| ¿Cómo encontraron el bug de la LSTM? | Con el gradient checking: error ≈ 1.9 con T = 1; con una sola unidad, `o` coincidía e `i`/`g` no, así que estaban intercambiadas. |
+| ¿Por qué el dropout divide entre p? | Para que 𝔼[ã] = a y en evaluación no haya que reescalar (dropout invertido). |
+| ¿Por qué BatchNorm empeoró? | Con N = 2000 y lotes de 64, la media y la varianza del lote son ruidosas; BatchNorm sirve sobre todo para estabilizar y acelerar el entrenamiento, no como regularizador principal. |
+| ¿Por qué la parada temprana dio lo mismo que sin regularizar? | La exactitud de validación se estanca en ~92.5 % desde la época 13, así que entrenar más no ayudaba. La parada temprana llegó a la misma exactitud de test con 18 épocas en vez de 60 (~70 % menos cómputo) y restauró el modelo de la época 13. |
+
+## 5. Informe
+
+- [ ] Amir integra tu sección (inicialización, RNN/LSTM y regularización) con el material de la bitácora y los JSON. **Tú la revisas** el sábado 5 y corriges lo que haga falta.
+- [ ] Revisa que las cifras de tu sección coincidan con las tablas de arriba (salen de `results/`).
+
+## 6. Cómo subir tu trabajo
+
+```powershell
+git pull
+git add Tarea-Alvaro.md
+git commit -m "Alvaro: avance del bloque 2"
+git push
+```
+
+## Calendario
+
+| Día | Qué |
+|---|---|
+| Vie 4 | Repasar el punto 2; pedirle a Aarón la figura de la RNN con y sin recorte |
+| Sáb 5 | 4 diapositivas del bloque 2; revisar tu sección del informe |
+| Dom 6 | Pasar las diapositivas a Amir; ensayo general cronometrado |
+| Lun 7 | Entrega y exposición |

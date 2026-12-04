@@ -50,4 +50,4 @@ Para registrar en Weights & Biases: `pip install wandb`, `wandb login` y añadir
 ## Documentación del proceso
 
 - `docs/BITACORA_DEPURACION.md` — errores encontrados por el gradient checking y su corrección.
-- `Tarea-Jarem.md`, `Tarea-Aaron.md`, `Tarea-Amir.md` — lo que le toca a cada integrante.
+- `Tarea-Amir.md`, `Tarea-Alvaro.md`, `Tarea-Aaron.md`, `Tarea-Jarem.md` — lo que le toca a cada integrante (en el orden de la exposición).
