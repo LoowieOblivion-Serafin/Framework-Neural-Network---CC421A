@@ -2,7 +2,7 @@
 
 **Entrega:** lunes 7 de diciembre. **Ensayo general:** domingo 6 (lo coordinas tú).
 **Tu frente (Tabla 7 del avance):** núcleo e integración.
-**Tu código:** `dlcero/core.py`, `dlcero/nn/linear.py`, `dlcero/nn/container.py`, `dlcero/nn/activation.py`, `dlcero/losses.py`, `dlcero/train.py`, `dlcero/utils/gradcheck.py`.
+**Tu código:** `dlcero/core.py`, `dlcero/nn/linear.py`, `dlcero/nn/container.py`, `dlcero/nn/activation.py`, `dlcero/losses.py`, `dlcero/train.py`, `dlcero/utils/gradcheck.py` y los cargadores de MNIST / Fashion-MNIST / Shakespeare de `dlcero/data.py` (Tabla 7). La parte de CIFAR-10 y el aumento de datos de `data.py` los explica Jarem.
 **Tu bloque en la exposición:** 0:00–5:00 (motivación, diseño, gradient checking, H1 y H2). Además moderas las preguntas.
 
 Marca cada casilla (`[x]`) cuando la termines y haz commit.
@@ -50,10 +50,12 @@ Preguntas probables que respondes tú:
 ## 4. Integrar el informe (sábado 5 y domingo 6: tu tarea principal)
 
 - [ ] **Tu sección:** diseño del framework, retropropagación y verificación (H1 y H2).
-- [ ] Junta las secciones de Jarem (CNN y resultados) y Aarón (optimizadores, atención y Shakespeare).
-- [ ] **Sección de Álvaro (inicialización, RNN/LSTM y regularización):** el material ya está en el repo: `docs/BITACORA_DEPURACION.md`, `results/exp_varianza.json`, `results/exp_regularizacion.json` y las figuras `fig3_varianza_profundidad.png` y `exp_regularizacion.png`. Llévalo al informe y pídele a Álvaro que lo revise.
+- [ ] Junta las secciones de Jarem (CNN y resultados), Aarón (optimizadores, atención y Shakespeare) y Álvaro (inicialización, RNN/LSTM y regularización). **Cada uno escribe la suya**; tú solo las integras y unificas el formato.
+- [ ] Integra también el **resumen, la introducción y las conclusiones**, que escribe Álvaro (te los pasa el sábado 5 por la noche).
 - [ ] **Anexo de verificación:** la tabla H2 (`results/gradcheck.md`) y la bitácora de depuración.
 - [ ] Comprueba que **todas las cifras** del informe salen de `results/` (sobre todo de `results/RESULTADOS_FINALES.md`, que arma Jarem).
+- [ ] **Weights & Biases:** la Sec. 3.8 del avance dice que los experimentos se registran en W&B. Si nadie llega a correr con `--wandb` (solo lo aceptan `exp_mnist_mlp.py` y `exp_cnn.py`), el informe **no** debe decir que se usó: di que cada corrida guarda su historial completo en `results/*.json` (`HistoryLogger`) y que `WandbLogger` está implementado y se activa con `--wandb`.
+- [ ] **Cronograma:** el avance fijaba H3 (resultados congelados) el 29 de noviembre; se congelaron el 4 de diciembre. Dilo en el informe, con una línea sobre la causa.
 - [ ] Une las diapositivas de los 4 bloques en un solo archivo con el mismo formato.
 - [ ] Coordina el **ensayo general del domingo**, cronometrado: 20 min de exposición + 5 de preguntas. El orden: Amir (0–5), Álvaro (5–10), Aarón (10–15), Jarem (15–20).
 
@@ -73,7 +75,7 @@ No subas la carpeta `data/`. Si `git push` falla, haz `git pull` y vuelve a hace
 | Día | Qué |
 |---|---|
 | Jue 3 | Entorno; H1 y H2; estudiar el núcleo y el gradcheck |
-| Vie 4 | Esqueleto del informe; sección de Álvaro (resultados congelados) |
-| Sáb 5 | Tu sección; integrar las de Jarem y Aarón |
+| Vie 4 | Si no lo hiciste el jueves, **H1 primero** y haz push del JSON hoy (Jarem lo necesita para la tabla); esqueleto del informe (resultados congelados) |
+| Sáb 5 | Tu sección; integrar las de Jarem, Aarón y Álvaro, y el resumen, la introducción y las conclusiones |
 | Dom 6 | Unir las diapositivas; ensayo general |
 | Lun 7 | Entrega |

@@ -7,6 +7,11 @@ Uso:
     python experiments/exp_char_lm.py --model lstm --download
     python experiments/exp_char_lm.py --model transformer --download
     python experiments/exp_char_lm.py --model rnn --clip 0      # observar explosion sin recorte
+
+Salidas: results/exp_char_<modelo>.json y figures/exp_char_<modelo>.png con el recorte por
+defecto (--clip 1). Con otro valor se agrega un sufijo (_noclip para --clip 0, _clip<c> en otro
+caso), asi que la corrida sin recorte no sobrescribe la normal. Para la figura comparativa:
+    python experiments/comparar_recorte.py
 """
 import argparse
 import glob
@@ -72,6 +77,13 @@ def sample(model, stoi, itos, prompt, n, seq_len, temperature=0.8):
     return "".join(itos[i] for i in ids)
 
 
+def run_suffix(clip, default=1.0):
+    """'' con el recorte por defecto; '_noclip' sin recorte; '_clip<c>' con otro umbral."""
+    if clip == default:
+        return ""
+    return "_noclip" if clip <= 0 else f"_clip{clip:g}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="lstm", choices=["rnn", "lstm", "transformer"])
@@ -123,10 +135,13 @@ def main():
     a1.set(title=f"{args.model}: entropía cruzada", xlabel="iteración")
     a2.semilogy(log["iter"], log["grad_norm"], lw=0.8)
     a2.set(title="norma global del gradiente (antes del recorte)", xlabel="iteración")
-    savefig(fig, f"exp_char_{args.model}.png")
-    save_json(f"exp_char_{args.model}.json", {"config": vars(args), "corpus": source,
-                                              "final_val_loss": log["val_loss"][-1], "sample": txt,
-                                              "val_loss": log["val_loss"]})
+    name = f"exp_char_{args.model}{run_suffix(args.clip)}"
+    savefig(fig, f"{name}.png")
+    save_json(f"{name}.json", {"config": vars(args), "corpus": source,
+                               "final_val_loss": log["val_loss"][-1], "sample": txt,
+                               "val_loss": log["val_loss"], "val_iter": log["val_iter"],
+                               "iter": log["iter"], "train_loss": log["train_loss"],
+                               "grad_norm": log["grad_norm"]})
 
 
 if __name__ == "__main__":

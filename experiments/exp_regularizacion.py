@@ -60,8 +60,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-train", type=int, default=2000)
     ap.add_argument("--epochs", type=int, default=60)
+    ap.add_argument("--download", action="store_true")
     args = ap.parse_args()
-    (Xtr, ytr), val, (Xte, yte) = load_mnist()
+    (Xtr, ytr), val, (Xte, yte) = load_mnist(download=args.download)
     Xs, ys = Xtr[:args.n_train], ytr[:args.n_train]
     results = {}
     for name, v in VARIANTS.items():

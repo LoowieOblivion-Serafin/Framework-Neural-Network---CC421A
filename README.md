@@ -45,7 +45,8 @@ Para registrar en Weights & Biases: `pip install wandb`, `wandb login` y añadir
 | `exp_optimizadores_mnist.py` | Velocidad relativa de los 8 optimizadores; Adam+L2 vs AdamW | `exp_optimizadores_mnist.png` |
 | `exp_regularizacion.py` | Brecha de generalización con N = 2000 | `exp_regularizacion.png` |
 | `exp_cnn.py` | CNN (im2col + BatchNorm) en MNIST / Fashion / CIFAR-10 | `exp_cnn_*.json` |
-| `exp_char_lm.py` | RNN / LSTM / Transformer por carácter en tiny Shakespeare | `exp_char_*.png` |
+| `exp_char_lm.py` | RNN / LSTM / Transformer por carácter en tiny Shakespeare (`--clip 0` → sufijo `_noclip`) | `exp_char_*.png` |
+| `comparar_recorte.py` | RNN con y sin recorte del gradiente en los mismos ejes (Ec. 26) | `exp_char_rnn_recorte.png` |
 
 ## Documentación del proceso
 

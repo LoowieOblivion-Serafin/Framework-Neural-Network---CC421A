@@ -2,7 +2,7 @@
 
 **Entrega:** lunes 7 de diciembre. **Ensayo general:** domingo 6.
 **Tu frente (Tabla 7 del avance):** convolución y rendimiento.
-**Tu código:** `dlcero/functional.py` (im2col/col2im), `dlcero/nn/conv.py`, `dlcero/nn/norm.py` (BatchNorm), `dlcero/data.py`.
+**Tu código:** `dlcero/functional.py` (im2col/col2im), `dlcero/nn/conv.py`, `dlcero/nn/norm.py` (BatchNorm; `LayerNorm` también vive ahí y la explica Aarón), y en `dlcero/data.py` el cargador de CIFAR-10 y el aumento de datos `random_crop_flip`. Los demás cargadores son de Amir (Tabla 7).
 **Tu bloque en la exposición:** 15:00–20:00 (convoluciones, tabla de resultados, cierre y demo en vivo).
 
 Marca cada casilla (`[x]`) cuando la termines y haz commit.
@@ -37,16 +37,18 @@ python -m pytest -q tests                 # debe decir: 110 passed
   python experiments/exp_cnn.py --dataset fashion --epochs 5 --download
   ```
 - [ ] (Opcional, como comparación) MLP en Fashion-MNIST: `python experiments/exp_mnist_mlp.py --dataset fashion --download`
-- [ ] Comprueba que cada corrida dejó su `results/exp_cnn_<dataset>.json` y anota cuánto tardó cada época de CIFAR en tu PC.
+- [ ] Comprueba que cada corrida dejó su `results/exp_cnn_<dataset>.json`. El tiempo de cada época ya queda guardado en el JSON (`history[i]["time_s"]`): tómalo de ahí, no lo anotes a mano.
+- [ ] (Opcional) Si quieres capturas de Weights & Biases para el informe, corre MNIST con `--wandb` (antes: `pip install wandb` y `wandb login`). Si nadie lo hace, Amir quita del informe la afirmación de que se usó W&B.
+- Cada corrida también guarda el modelo entrenado en `results/<dataset>_cnn.npz` (≈ 1 MB). Se sube con `git add results`; está bien así.
 
 ## 3. Tabla final de resultados (el viernes 4, porque la usa todo el equipo)
 
 - [ ] Crea `results/RESULTADOS_FINALES.md` con estas columnas: conjunto de datos | modelo | épocas / ejemplos | exactitud de test (pérdida de validación en Shakespeare) | archivo JSON de origen. Filas:
   - MNIST, MLP (H1): `results/h1_mnist_mlp.json`, que vuelve a correr Amir.
   - MNIST, Fashion-MNIST y CIFAR-10 con CNN: tus corridas.
-  - Shakespeare con RNN, LSTM y Transformer: te pasa los valores Aarón.
-- [ ] **Cada cifra sale de un JSON de `results/`.** No copies números de otro lado.
-- [ ] Añade las limitaciones: velocidad de NumPy puro (segundos por época de CIFAR), escala reducida en CIFAR, sin GPU.
+  - Shakespeare con RNN, LSTM y Transformer, más la RNN sin recorte: `final_val_loss` de `results/exp_char_rnn.json`, `exp_char_lstm.json`, `exp_char_transformer.json` y `exp_char_rnn_noclip.json`, que sube Aarón. Haz `git pull` y comprueba que el campo `"corpus"` dice "tiny Shakespeare" y no "respaldo".
+- [ ] **Cada cifra sale de un JSON de `results/`.** No copies números de otro lado. Si a la hora de cerrar la tabla falta el JSON de alguien, deja la fila como "pendiente" y súbela igual: no bloquees al resto.
+- [ ] Añade las limitaciones: velocidad de NumPy puro (segundos por época de CIFAR, de `time_s`), escala reducida en CIFAR, sin GPU. Álvaro las usa para las conclusiones.
 
 ## 4. Lo que tienes que poder explicar sin mirar el código
 
@@ -82,7 +84,7 @@ No subas la carpeta `data/`. Si `git push` falla, haz `git pull` y vuelve a hace
 | Día | Qué |
 |---|---|
 | Jue 3 | Entorno; **lanzar CIFAR-10**; MNIST y Fashion |
-| Vie 4 | Terminar CIFAR; `results/RESULTADOS_FINALES.md` (resultados congelados) |
+| Vie 4 | Si no lanzaste CIFAR el jueves, **lánzalo ya** (es lo que más tarda de todo el proyecto); MNIST y Fashion en paralelo; `results/RESULTADOS_FINALES.md` (resultados congelados) |
 | Sáb 5 | Tu sección del informe |
 | Dom 6 | Diapositivas del bloque 4, demo y ensayo general |
 | Lun 7 | Entrega |
