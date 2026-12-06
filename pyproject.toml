@@ -1,0 +1,20 @@
+[project]
+name = "dlcero"
+version = "1.0.0"
+description = "Framework de redes neuronales desde cero en NumPy (CC421A, UNI 2026-2)"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.7",
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+wandb = [
+    "wandb>=0.16",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7",
+]

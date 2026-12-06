@@ -6,6 +6,16 @@ vector–Jacobiano derivado a mano en el avance y verificado con *gradient check
 
 ## Instalación y prueba rápida
 
+Con [uv](https://docs.astral.sh/uv/) (recomendado; usa `pyproject.toml` y `uv.lock`):
+
+```bash
+uv sync                                        # crea .venv con las dependencias fijadas
+uv run pytest -q tests                         # 110 tests, ~2 s
+uv run python experiments/exp_mnist_mlp.py     # cualquier script, con uv run delante
+```
+
+Sin uv:
+
 ```powershell
 pip install -r requirements.txt
 python -m pytest -q tests                      # 110 tests, ~2 s
