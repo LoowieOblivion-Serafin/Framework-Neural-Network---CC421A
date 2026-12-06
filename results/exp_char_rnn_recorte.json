@@ -1,0 +1,16 @@
+{
+  "con recorte (c = 1)": {
+    "final_val_loss": 1.9515491485595704,
+    "max_grad_norm": 3.033897817451505,
+    "n_iters_grad_norm_gt_1": 17,
+    "corpus": "tiny Shakespeare",
+    "iters": 600
+  },
+  "sin recorte": {
+    "final_val_loss": 1.964934730529785,
+    "max_grad_norm": 2.700979885189873,
+    "n_iters_grad_norm_gt_1": 19,
+    "corpus": "tiny Shakespeare",
+    "iters": 600
+  }
+}

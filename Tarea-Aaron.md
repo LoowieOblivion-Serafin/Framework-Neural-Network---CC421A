@@ -18,37 +18,37 @@ pip install -r requirements.txt
 python -m pytest -q tests                 # debe decir: 110 passed
 ```
 
-- [ ] `110 passed` en tu PC.
+- [x] `110 passed` en tu PC (06/12, con `uv run pytest -q tests`).
 - Ejecuta todo desde la raíz del repo. Los datasets se descargan en `./data/`, que **no se sube** (está en `.gitignore`).
 
 ## 2. Experimentos
 
-- [ ] Vuelve a correr los de optimizadores para que las cifras sean tuyas:
+- [x] Vuelve a correr los de optimizadores para que las cifras sean tuyas:
   ```powershell
   python experiments/exp_optim_cuadratica.py
   python experiments/exp_optimizadores_mnist.py --download
   ```
-- [ ] **Tiny Shakespeare** (≈ 1 MB; la primera corrida lo descarga):
+- [x] **Tiny Shakespeare** (≈ 1 MB; la primera corrida lo descarga):
   ```powershell
   python experiments/exp_char_lm.py --model transformer --download
   python experiments/exp_char_lm.py --model lstm
   python experiments/exp_char_lm.py --model rnn
   ```
-- [ ] **RNN sin recorte del gradiente** y la figura comparativa (la usa también Álvaro en su bloque). Ya no hay que renombrar nada: la corrida sin recorte se guarda como `exp_char_rnn_noclip.*` y no pisa la normal.
+- [x] **RNN sin recorte del gradiente** y la figura comparativa (la usa también Álvaro en su bloque). Ya no hay que renombrar nada: la corrida sin recorte se guarda como `exp_char_rnn_noclip.*` y no pisa la normal.
   ```powershell
   python experiments/exp_char_lm.py --model rnn --clip 0    # -> results/exp_char_rnn_noclip.json
   python experiments/comparar_recorte.py                    # -> results/figures/exp_char_rnn_recorte.png
   ```
   `comparar_recorte.py` imprime cuántas iteraciones superaron |g| > 1, es decir, en cuántas actuó el recorte. **Si dice que el recorte no actuó**, las dos corridas son iguales y la figura no muestra nada: avísale a Álvaro el mismo día. Con AdamW y warmup el paso ya está amortiguado, así que puede pasar. En ese caso prueben subir `--lr` (por ejemplo `--lr 1e-2`) **en las dos corridas** o cuenten en la exposición que con Adam la explosión no apareció.
 - [ ] Pásale a Álvaro `results/figures/exp_char_rnn_recorte.png` (o dile que haga `git pull`) antes del sábado.
-- [ ] **Importante:** los `results/exp_char_*.json` que hay ahora en el repo son pruebas con un texto de respaldo, no con Shakespeare. Después de cada corrida abre el JSON y comprueba que el campo `"corpus"` **ya no dice "respaldo"**.
-- [ ] Si tarda demasiado, baja `--iters` (por defecto 600), pero usa **el mismo valor en los tres modelos** para que la comparación sea justa.
+- [x] **Importante:** los `results/exp_char_*.json` que hay ahora en el repo son pruebas con un texto de respaldo, no con Shakespeare. Después de cada corrida abre el JSON y comprueba que el campo `"corpus"` **ya no dice "respaldo"**.
+- [x] Si tarda demasiado, baja `--iters` (por defecto 600), pero usa **el mismo valor en los tres modelos** para que la comparación sea justa.
 - [ ] Haz `git push` de los JSON de Shakespeare **hoy**: Jarem arma la tabla final con `final_val_loss` de cada JSON (también el de `exp_char_rnn_noclip.json`), y solo puede usar cifras que estén en `results/`.
 
 ## 3. Lo que tienes que poder explicar sin mirar el código
 
 - [ ] **Fig. 4 (cuadrática con κ = 25):** por qué Momentum es el más rápido y por qué RMSProp oscila sin planificador y converge con coseno.
-- [ ] **Adam con L2 acoplada (94.7 %) contra AdamW (97.8 %)** con el mismo λ en MNIST: en qué se diferencian (Ec. 18–19, Sec. 3.6). Mira el test que compara AdamW con Adam + L2 en `tests/test_components.py`.
+- [ ] **Adam con L2 acoplada (94.7 %) contra AdamW (97.7 %)** con el mismo λ en MNIST: en qué se diferencian (Ec. 18–19, Sec. 3.6). Mira el test que compara AdamW con Adam + L2 en `tests/test_components.py`.
 - [ ] **Corrección de sesgo de Adam:** el primer paso vale η·sign(g).
 - [ ] **Planificadores:** StepLR, coseno y warmup + coseno.
 - [ ] **Atención (Ec. 28–29):** por qué se escala por √d_k, cómo funciona la máscara causal y **por qué ∂L/∂b_K ≡ 0**: la softmax es invariante a sumar una constante por fila. En la tabla H2 (`results/gradcheck.md`) ese tensor sale "inconcluso" y se verifica aparte.

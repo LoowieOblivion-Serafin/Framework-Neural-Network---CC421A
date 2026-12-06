@@ -16,10 +16,10 @@ Generado por `experiments/make_resultados_finales.py`. Cada cifra sale del JSON 
 
 | Conjunto de datos | Modelo | Iteraciones | Perdida de validacion final | JSON de origen |
 |---|---|---|---|---|
-| Shakespeare | RNN | pendiente | pendiente | `results/exp_char_rnn.json` (corpus: "respaldo: codigo de dlcero", no es tiny Shakespeare) |
-| Shakespeare | LSTM | pendiente | pendiente | `results/exp_char_lstm.json` (corpus: "respaldo: codigo de dlcero", no es tiny Shakespeare) |
-| Shakespeare | Transformer | pendiente | pendiente | `results/exp_char_transformer.json` (corpus: "respaldo: codigo de dlcero", no es tiny Shakespeare) |
-| Shakespeare | RNN sin recorte | pendiente | pendiente | `results/exp_char_rnn_noclip.json` (falta) |
+| Shakespeare | RNN | 600 iter. (lote 32) | 1.9515 (perdida de val.) | `results/exp_char_rnn.json` |
+| Shakespeare | LSTM | 600 iter. (lote 32) | 2.1119 (perdida de val.) | `results/exp_char_lstm.json` |
+| Shakespeare | Transformer | 600 iter. (lote 32) | 1.9672 (perdida de val.) | `results/exp_char_transformer.json` |
+| Shakespeare | RNN sin recorte | 600 iter. (lote 32) | 1.9649 (perdida de val.) | `results/exp_char_rnn_noclip.json` |
 
 ## Limitaciones
 
