@@ -57,6 +57,7 @@ Para registrar en Weights & Biases: `pip install wandb`, `wandb login` y añadir
 | `exp_cnn.py` | CNN (im2col + BatchNorm) en MNIST / Fashion / CIFAR-10 (el JSON guarda también el CPU en `maquina`) | `exp_cnn_*.json` |
 | `graficar_cnn.py` | Curvas de pérdida y exactitud de las tres CNN, leídas de sus JSON | `exp_cnn_curvas.png` |
 | `exp_char_lm.py` | RNN / LSTM / Transformer por carácter en tiny Shakespeare (`--clip 0` → sufijo `_noclip`) | `exp_char_*.png` |
+| `exp_bptt_gradiente.py` | Ec. 26–27: señal del gradiente vs distancia temporal (RNN por norma de W_hh; LSTM por sesgo de olvido); sin datos | `exp_bptt_gradiente.png` |
 | `comparar_recorte.py` | RNN con y sin recorte del gradiente en los mismos ejes (Ec. 26) | `exp_char_rnn_recorte.png` |
 
 ## Documentación del proceso
