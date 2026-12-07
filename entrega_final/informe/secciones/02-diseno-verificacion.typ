@@ -8,17 +8,9 @@ En `dlcero` no existe un grafo de operaciones ni una cinta que registre el cálc
 
 === El contrato de los módulos
 
-Todo módulo cumple un contrato sencillo, resumido en la @tab:contrato. El método `forward` guarda una sola caché, y por eso a cada llamada de `forward` le corresponde exactamente una de `backward`, en orden inverso. El método `backward`, por su parte, devuelve el gradiente respecto de la entrada y acumula, mediante una suma, el gradiente de cada parámetro. Esa acumulación implementa la regla del fan-out de la Ec. 5, según la cual una variable que alimenta a varios nodos recibe la suma de sus gradientes; como contrapartida, `fit` debe poner los gradientes a cero al inicio de cada iteración, porque de lo contrario se sumarían los de varios lotes sin que se produjera ningún error visible.
+Todo módulo cumple un contrato sencillo. El método `forward` guarda una sola caché con lo que la propagación hacia atrás necesitará, ya sean activaciones, preactivaciones o máscaras, y por eso a cada llamada de `forward` le corresponde exactamente una de `backward`, en orden inverso. El método `backward`, por su parte, devuelve el gradiente respecto de la entrada y acumula, mediante una suma, el gradiente de cada parámetro. Esa acumulación implementa la regla del fan-out de la Ec. 5, según la cual una variable que alimenta a varios nodos recibe la suma de sus gradientes; como contrapartida, `fit` debe poner los gradientes a cero al inicio de cada iteración, porque de lo contrario se sumarían los de varios lotes sin que se produjera ningún error visible.
 
-#tabla(
-  [Reglas del contrato de `Module`.],
-  columns: (1.2fr, 1.4fr),
-  [*Regla*], [*Motivo*],
-  [`forward(x)` guarda una caché y a cada `forward` le corresponde un `backward`, en orden inverso], [la propagación hacia atrás necesita las activaciones, preactivaciones o máscaras del paso hacia adelante],
-  [`backward(grad)` devuelve dL/dx y acumula en `Parameter.grad`], [fan-out (Ec. 5), pues los gradientes de una variable con varios hijos se suman],
-  [cada fila es un ejemplo y el eje 0 es el lote], [la capa densa calcula Z = A Wᵀ + b, con W de forma (n_out, n_in)],
-  [los pesos compartidos se modelan con dos instancias que comparten un `Parameter`], [un segundo `forward` sobre la misma instancia sobrescribiría la caché],
-) <tab:contrato>
+Dos convenciones completan el contrato. La primera es que cada fila de un arreglo corresponde a un ejemplo y el primer eje es el lote, de modo que la capa densa calcula Z = A Wᵀ + b con W de forma (n_out, n_in). La segunda es que los pesos compartidos se modelan con dos instancias distintas que comparten el mismo `Parameter`, ya que un segundo `forward` sobre la misma instancia sobrescribiría su caché.
 
 Los submódulos y parámetros se descubren por introspección de los atributos de cada objeto, sin un registro explícito, de modo que `parameters()`, `train()`, `eval()`, `zero_grad()` y `state_dict()` comparten el mismo recorrido. La consecuencia práctica es que una capa guardada dentro de un diccionario queda invisible para todos ellos. El estado que no se entrena, como la media y la varianza acumuladas de BatchNorm, se declara aparte, de manera que el guardado, la carga y la verificación numérica lo tratan correctamente. Asimismo, los sesgos, las incrustaciones y los parámetros γ y β de la normalización se marcan como exentos de decaimiento, y tanto las penalizaciones L1 y L2 como el decaimiento de los optimizadores respetan esa marca. Por último, el tipo numérico y la semilla son globales, lo que permite entrenar en float32, verificar en float64 y reproducir con un único generador la inicialización, las máscaras de _dropout_ y el barajado de los datos.
 
@@ -32,30 +24,15 @@ Para una función $bold(y) = f(bold(x))$, el paso hacia atrás calcula $nabla_bo
 
 === Capa densa (Ec. 12 y 13, Tabla 4)
 
-Con la convención de una fila por ejemplo y $Delta = partial L \/ partial Z$ de forma (m, n_out), los gradientes de la capa densa son los de la @tab:densa. El sesgo se repite sobre todas las filas en el paso hacia adelante, de modo que su gradiente es la suma de Δ sobre el eje del lote. El otro factor de la Ec. 12, $Delta^((l-1)) = (Delta^((l)) W^((l))) dot.o sigma'(Z^((l-1)))$, se reparte entre dos módulos, puesto que la capa densa devuelve ΔW y es la activación anterior la que multiplica por σ′.
-
-#tabla(
-  [Gradientes de la capa densa con la convención de una fila por ejemplo.],
-  columns: 4,
-  [*Cantidad*], [*Fórmula*], [*Código*], [*Forma*],
-  [∂L/∂W], [$Delta^T A$], [`dz2.T @ x2`], [(n_out, n_in)],
-  [∂L/∂b], [$Delta^T bold(1)$], [`dz2.sum(axis=0)`], [(n_out,)],
-  [∂L/∂A], [$Delta W$], [`dz @ self.W.data`], [(m, n_in)],
-) <tab:densa>
+Con la convención de una fila por ejemplo y $Delta = partial L \/ partial Z$ de forma (m, n_out), los gradientes de la capa densa son
+$ (partial L) / (partial W) = Delta^T A, quad (partial L) / (partial bold(b)) = Delta^T bold(1), quad (partial L) / (partial A) = Delta W, $
+con formas (n_out, n_in), (n_out) y (m, n_in), respectivamente. El sesgo se repite sobre todas las filas en el paso hacia adelante, de modo que su gradiente es la suma de Δ sobre el eje del lote. El otro factor de la Ec. 12, $Delta^((l-1)) = (Delta^((l)) W^((l))) dot.o sigma'(Z^((l-1)))$, se reparte entre dos módulos, puesto que la capa densa devuelve ΔW y es la activación anterior la que multiplica por σ′.
 
 === Activaciones (Tabla 3)
 
-Las derivadas de las activaciones son las de la Tabla 3, aunque se escribieron de forma que no se anulen por redondeo (bitácora, casos 10 y 19). Por ejemplo, la expresión directa 1 − tanh²(z) vale exactamente 0 en float64 para z = 20, mientras que la forma equivalente 4q/(1 + q)², con q = e^(−2|z|), da el valor correcto de 1.7·10⁻¹⁷. La @tab:activaciones recoge las formas estables que usa el código.
-
-#tabla(
-  [Derivadas de las activaciones en forma numéricamente estable.],
-  columns: (auto, auto, 1fr),
-  [*Activación*], [*Derivada en el código*], [*Problema que evita*],
-  [Sigmoide], [$sigma' = q \/ (1+q)^2$, con $q = e^(-|z|)$], [σ(1 − σ) da 0 en z = 40],
-  [tanh], [$tanh' = 4q \/ (1+q)^2$, con $q = e^(-2|z|)$], [1 − tanh² z da 0 en z = 20],
-  [ReLU], [$bb(1)[z > 0]$, con `np.maximum` en el paso hacia adelante], [−∞·0 = NaN],
-  [GELU], [$Phi(z) + z phi(z)$, con $Phi(z) = 1/2 "erfc"(-z \/ sqrt(2))$], [la cancelación de 1 + erf(·) en la cola negativa],
-) <tab:activaciones>
+Las derivadas de las activaciones son las de la Tabla 3, aunque se escribieron de forma que no se anulen por redondeo (bitácora, casos 10 y 19). Para la sigmoide y la tangente hiperbólica se usan las expresiones equivalentes
+$ sigma'(z) = q / (1 + q)^2 "con" q = e^(-|z|), quad quad tanh'(z) = (4 q) / (1 + q)^2 "con" q = e^(-2|z|), $
+porque las formas directas σ(1 − σ) y 1 − tanh² z se redondean a cero para z = 40 y z = 20, respectivamente; en este último caso, la forma estable da el valor correcto de 1.7·10⁻¹⁷. En la GELU, la derivada Φ(z) + zφ(z) se evalúa con $Phi(z) = 1/2 "erfc"(-z \/ sqrt(2))$, que evita la cancelación de 1 + erf(·) en la cola negativa, y en ReLU el paso hacia adelante usa `np.maximum` para que una entrada igual a −∞ no produzca el valor indefinido −∞·0.
 
 === Softmax y entropía cruzada fusionadas (Prop. 1)
 
@@ -65,20 +42,9 @@ La Ec. 2 evalúa el LSE en su forma estable, restando el máximo dentro de la ex
 
 === El bucle de entrenamiento
 
-La función `fit` sigue paso a paso el Algoritmo 1 del avance, como muestra la @tab:alg1. Dos detalles merecen mención. Por un lado, `evaluate` restaura el modo en que se encontraba el modelo antes de evaluarlo (bitácora, caso 16); por otro, cuando los logits tienen forma (m, T, C), divide entre el número de etiquetas y no entre m (caso 15).
+La función `fit` sigue paso a paso el Algoritmo 1 del avance. En cada iteración pone a cero los gradientes, toma un mini-lote del cargador, que baraja los datos con el generador global (l. 3), y ejecuta el paso hacia adelante guardando las cachés (l. 5 a 7). A continuación calcula la pérdida y le suma las penalizaciones L1 y L2 (l. 8), propaga el gradiente con `model.backward(loss_fn.backward())` mientras las penalizaciones añaden λ∇Ω a cada gradiente (l. 9 a 12), recorta el gradiente si su norma supera el umbral (l. 13) y aplica el paso del optimizador (l. 14). Al terminar cada época, o cada iteración en el caso del planificador, evalúa el modelo en validación, actualiza la tasa de aprendizaje y consulta la parada temprana (l. 15).
 
-#tabla(
-  [Correspondencia entre el Algoritmo 1 del avance y la función `fit`.],
-  columns: (auto, 1fr),
-  [*Algoritmo 1*], [*Implementación en `fit`*],
-  [l. 3, barajar y partir en mini-lotes], [el `DataLoader` baraja con el generador global],
-  [l. 5 a 7, paso hacia adelante con caché], [`logits = model.forward(xb)`],
-  [l. 8, pérdida más λΩ], [`loss_fn.forward` más las penalizaciones L1 y L2],
-  [l. 9 a 12, paso hacia atrás más λ∇Ω], [`model.backward(loss_fn.backward())`, y las penalizaciones suman λ∇Ω a cada gradiente],
-  [l. 13, recorte si ‖g‖ > c], [`clip_grad_norm`],
-  [l. 14, `step()` y `zero_grad()`], [`optimizer.step()`, con `zero_grad()` al inicio de la iteración],
-  [l. 15, validación, planificador y parada temprana], [`evaluate`, `scheduler.step()` y `EarlyStopping`],
-) <tab:alg1>
+Dos detalles de la evaluación merecen mención. Por un lado, `evaluate` restaura el modo en que se encontraba el modelo antes de evaluarlo (bitácora, caso 16); por otro, cuando los logits tienen forma (m, T, C), divide entre el número de etiquetas y no entre m (caso 15).
 
 == Verificación numérica del gradiente (Ec. 14)
 
@@ -94,16 +60,7 @@ cuyo error de truncamiento es de orden h², ya que los términos pares del desar
 
 === Tres estados de resultado
 
-La Ec. 14 del avance mide el error relativo r = |g − ĝ| / max(|g|, |ĝ|, 10⁻⁸). Cuando el gradiente es diminuto, sin embargo, esa expresión divide ruido de redondeo entre un piso muy pequeño y puede señalar como fallo un gradiente correcto. Por esa razón, el verificador suma a la tolerancia relativa de 10⁻⁷ una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, donde M = Σ|f(X)·G| para un módulo y M = |L| para una pérdida, y clasifica cada elemento en uno de los tres estados de la @tab:estados. Un tensor falla si alguno de sus elementos falla, es inconcluso si ninguno es concluyente y aprueba en los demás casos. La tabla de H2 añade, además, el margen, definido como el cociente entre el error observado y la tolerancia admitida; un margen menor que 1 significa que el módulo aprueba, y su valor indica cuánta holgura le queda.
-
-#tabla(
-  [Clasificación de cada elemento en la verificación numérica.],
-  columns: (auto, 1.2fr, 1fr),
-  [*Estado*], [*Condición*], [*Interpretación*],
-  [Inconcluso], [max(|g|, |ĝ|) < atol, o bien θⱼ + h = θⱼ − h], [el gradiente está por debajo de la resolución numérica],
-  [Falla], [|g − ĝ| > 10⁻⁷·max(|g|, |ĝ|) + atol], [el backward no coincide con la derivada del forward],
-  [Correcto], [en los demás casos], [coincide dentro de la resolución],
-) <tab:estados>
+La Ec. 14 del avance mide el error relativo r = |g − ĝ| / max(|g|, |ĝ|, 10⁻⁸). Cuando el gradiente es diminuto, sin embargo, esa expresión divide ruido de redondeo entre un piso muy pequeño y puede señalar como fallo un gradiente correcto. Por esa razón, el verificador suma a la tolerancia relativa de 10⁻⁷ una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, donde M = Σ|f(X)·G| para un módulo y M = |L| para una pérdida, y clasifica cada elemento en uno de tres estados. Un elemento es inconcluso cuando max(|g|, |ĝ|) < atol, o cuando θⱼ + h y θⱼ − h coinciden en coma flotante, porque entonces el gradiente está por debajo de la resolución numérica; falla cuando |g − ĝ| supera 10⁻⁷·max(|g|, |ĝ|) + atol, lo que indica que la propagación hacia atrás no coincide con la derivada; y es correcto en los demás casos. Un tensor falla si alguno de sus elementos falla, es inconcluso si ninguno es concluyente y aprueba en los demás casos. La tabla de H2 añade, además, el margen, definido como el cociente entre el error observado y la tolerancia admitida; un margen menor que 1 significa que el módulo aprueba, y su valor indica cuánta holgura le queda.
 
 El tercer estado no fue un refinamiento estético, sino la corrección de un fallo del propio verificador. En una prueba con f(x) = x + 10¹² y un backward erróneo que devolvía cero, la primera versión informaba un error de 0.0 y aprobaba (bitácora, caso 12). Lo que ocurría es que el espaciado de float64 en 10¹² es de aproximadamente 1.2·10⁻⁴, mayor que h, de modo que f(x + h) y f(x − h) se redondean al mismo valor y la diferencia centrada no puede ver el error. Contar como exactas las diferencias bajo atol convertía esa ceguera en una aprobación; con el estado inconcluso, en cambio, el caso deja de aprobar, mientras que su contraparte resoluble, un backward que devuelve 0.999·g, se detecta como fallo. Algo parecido sucedió con la definición de M, pues con M = |L| un módulo correcto llegó a fallar, ya que L tiene cancelaciones y |L| subestima el redondeo; con la masa Σ|f·G|, la razón máxima entre el ruido y la tolerancia fue de 0.24 en 40 semillas (caso 13).
 

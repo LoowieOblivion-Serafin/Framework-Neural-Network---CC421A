@@ -12,22 +12,23 @@ A lo largo del informe, las referencias del tipo «Ec. 5», «Tabla 4», «Prop.
 
 == Componentes implementados
 
-La @tab:componentes resume el contenido del framework y la parte del avance que implementa cada componente. Además de las capas y los algoritmos de entrenamiento, el paquete incluye una suite de 110 pruebas automáticas que combina la verificación numérica de cada propagación hacia atrás con pruebas de componentes y de casos límite, y que se ejecuta completa en unos dos segundos.
+El framework cubre todos los componentes estudiados en el avance, que se agrupan a continuación según su función.
 
-#tabla(
-  [Componentes del framework y su correspondencia con el avance.],
-  columns: (auto, 1fr, auto),
-  [*Componente*], [*Contenido*], [*Avance*],
-      [Núcleo], [`Parameter`, `Module`, `Sequential` y `Residual`, con precisión y semilla globales], [Sec. 3.8],
-      [Capas], [Densa, convolucional (im2col y col2im), agrupamiento máximo y promedio, RNN y LSTM con BPTT, atención multi-cabeza con máscara causal, bloque Transformer pre-LN, BatchNorm, LayerNorm y Dropout], [Sec. 3.2 a 3.7],
-      [Activaciones], [Sigmoide, tanh, ReLU, LeakyReLU y GELU], [Tabla 3],
-      [Pérdidas], [Entropía cruzada fusionada con softmax (con suavizado de etiquetas), BCE y MSE, más las penalizaciones L1 y L2], [Prop. 1, Sec. 3.6],
-      [Inicialización], [LeCun, Xavier y He (en versión normal y uniforme) y ortogonal], [Tabla 5],
-      [Optimizadores], [SGD, Momentum, Nesterov, AdaGrad, RMSProp, Adam y AdamW, con recorte por norma global], [Tabla 6, Ec. 18 y 19],
-      [Planificadores], [`StepLR`, `CosineAnnealingLR` y `WarmupCosine`], [Sec. 3.5],
-      [Entrenamiento], [`fit`, `evaluate`, parada temprana y registradores desacoplados], [Algoritmo 1],
-      [Verificación], [Diferencias centradas en float64 con tres estados de resultado], [Ec. 14],
-) <tab:componentes>
+=== Núcleo y entrenamiento
+
+El núcleo del paquete, descrito en la Sec. 3.8 del avance, lo forman las clases `Parameter`, `Module`, `Sequential` y `Residual`, junto con una precisión numérica y una semilla globales. Sobre él se apoya la función `fit`, que implementa el Algoritmo 1 y se complementa con la evaluación de modelos, la parada temprana y un conjunto de registradores desacoplados del bucle de entrenamiento.
+
+=== Capas y activaciones
+
+En cuanto a las capas, el framework incluye la capa densa, la convolucional basada en im2col y col2im, el agrupamiento máximo y promedio, las redes recurrentes RNN y LSTM con retropropagación en el tiempo, la atención multi-cabeza con máscara causal, el bloque Transformer con normalización previa, BatchNorm, LayerNorm y Dropout, es decir, todo lo tratado en las secciones 3.2 a 3.7 del avance. Las activaciones disponibles son las de la Tabla 3, a saber, la sigmoide, tanh, ReLU, LeakyReLU y GELU.
+
+=== Pérdidas, inicialización y optimización
+
+Las pérdidas implementadas son la entropía cruzada fusionada con la softmax, que admite suavizado de etiquetas (Prop. 1), la entropía cruzada binaria y el error cuadrático medio, a las que se suman las penalizaciones L1 y L2 (Sec. 3.6). Para inicializar los pesos se dispone de los esquemas de LeCun, Xavier y He, en sus versiones normal y uniforme, y de la inicialización ortogonal (Tabla 5). La optimización, por último, comprende SGD, Momentum, Nesterov, AdaGrad, RMSProp, Adam y AdamW (Tabla 6, Ec. 18 y 19), el recorte del gradiente por norma global y los planificadores de paso fijo, coseno y calentamiento seguido de coseno (Sec. 3.5).
+
+=== Verificación y pruebas
+
+La corrección de cada propagación hacia atrás se comprueba mediante diferencias centradas en float64 con tres estados de resultado, una adaptación de la Ec. 14 que se detalla en la @sec:diseno. Esta verificación forma parte de una suite de 110 pruebas automáticas, que la combina con pruebas de componentes y de casos límite y que se ejecuta completa en unos dos segundos.
 
 == Hitos y cronograma
 

@@ -4,24 +4,23 @@
 
 == Optimizadores (Tabla 6, Ec. 18 y 19)
 
-Todos los optimizadores comparten la misma interfaz, con los métodos `step()` y `zero_grad()` sobre los parámetros del modelo, y cada uno se distingue únicamente por su regla de actualización, que la @tab:reglas resume.
+Todos los optimizadores comparten la misma interfaz, con los métodos `step()` y `zero_grad()` sobre los parámetros del modelo, y cada uno se distingue únicamente por su regla de actualización. En lo que sigue, g denota el gradiente, η la tasa de aprendizaje y ε una constante pequeña que evita divisiones entre cero.
 
-#tabla(
-  [Reglas de actualización por parámetro.],
-  columns: (auto, 1fr),
-  [*Optimizador*], [*Regla*],
-  [SGD], [$theta <- theta - eta g$],
-  [Momentum], [$v <- beta v + g, quad theta <- theta - eta v$],
-  [Nesterov], [$u <- beta u + g, quad theta <- theta - eta (g + beta u)$],
-  [AdaGrad], [$s <- s + g^2, quad theta <- theta - eta g \/ (sqrt(s) + epsilon)$],
-  [RMSProp], [$v <- rho v + (1 - rho) g^2, quad theta <- theta - eta g \/ (sqrt(v) + epsilon)$],
-  [Adam (Ec. 18) @kingma2015adam], [$m <- beta_1 m + (1 - beta_1) g, quad v <- beta_2 v + (1 - beta_2) g^2, quad theta <- theta - eta hat(m) \/ (sqrt(hat(v)) + epsilon)$],
-  [AdamW (Ec. 19) @loshchilov2019decoupled], [la regla de Adam más $theta <- theta - eta lambda theta$, aplicada fuera de m y v],
-) <tab:reglas>
+=== Descenso por gradiente y métodos con momento
 
-Como los momentos m y v de Adam parten de cero, en los primeros pasos subestiman sus valores, y por eso se corrigen mediante $hat(m) = m \/ (1 - beta_1^t)$ y $hat(v) = v \/ (1 - beta_2^t)$. En el primer paso se obtiene $hat(m) = g$ y $hat(v) = g^2$, de modo que la actualización vale η·sign(g) con independencia de la escala del gradiente, propiedad que verifica una de las pruebas del framework.
+SGD actualiza los parámetros en la dirección opuesta al gradiente, $theta <- theta - eta g$. El método de Momentum, o de la bola pesada, acumula una velocidad que promedia los gradientes recientes, $v <- beta v + g$, y avanza con ella, $theta <- theta - eta v$. La variante de Nesterov mantiene la misma acumulación, $u <- beta u + g$, pero corrige el paso anticipando la posición siguiente, $theta <- theta - eta (g + beta u)$.
 
-La diferencia entre la regularización L2 y el decaimiento desacoplado es más sutil. Con L2 acoplada, el término λθ se suma al gradiente antes de entrar en m y v, y en consecuencia Adam lo divide entre $sqrt(hat(v))$, de modo que los pesos con gradientes grandes reciben poco decaimiento y los de gradientes pequeños reciben mucho, y la regularización deja de ser uniforme. AdamW, en cambio, aplica λθ después de la normalización adaptativa, con la misma intensidad para todos los pesos. En ambos casos, los sesgos y los parámetros de normalización quedan exentos del decaimiento.
+=== Métodos adaptativos
+
+AdaGrad adapta la tasa de cada coordenada según la suma de los cuadrados de sus gradientes pasados, $s <- s + g^2$, y avanza con $theta <- theta - eta g \/ (sqrt(s) + epsilon)$, de modo que las coordenadas con gradientes grandes reciben pasos cada vez menores. Como esa suma solo crece, RMSProp la reemplaza por un promedio exponencial, $v <- rho v + (1 - rho) g^2$, y avanza con $theta <- theta - eta g \/ (sqrt(v) + epsilon)$.
+
+=== Adam y AdamW
+
+Adam (Ec. 18) @kingma2015adam combina ambas ideas, ya que mantiene un promedio exponencial del gradiente y otro de su cuadrado,
+$ m <- beta_1 m + (1 - beta_1) g, quad v <- beta_2 v + (1 - beta_2) g^2, quad theta <- theta - eta hat(m) / (sqrt(hat(v)) + epsilon). $
+Como m y v parten de cero, en los primeros pasos subestiman sus valores, y por eso se corrigen mediante $hat(m) = m \/ (1 - beta_1^t)$ y $hat(v) = v \/ (1 - beta_2^t)$. En el primer paso se obtiene $hat(m) = g$ y $hat(v) = g^2$, de modo que la actualización vale η·sign(g) con independencia de la escala del gradiente, propiedad que verifica una de las pruebas del framework.
+
+AdamW (Ec. 19) @loshchilov2019decoupled añade a la regla de Adam un decaimiento de los pesos, $theta <- theta - eta lambda theta$, que se aplica fuera de m y v, y es precisamente ahí donde se diferencia de la regularización L2. Con L2 acoplada, el término λθ se suma al gradiente antes de entrar en m y v, y en consecuencia Adam lo divide entre $sqrt(hat(v))$, de modo que los pesos con gradientes grandes reciben poco decaimiento y los de gradientes pequeños reciben mucho, y la regularización deja de ser uniforme. AdamW, en cambio, aplica λθ después de la normalización adaptativa, con la misma intensidad para todos los pesos. En ambos casos, los sesgos y los parámetros de normalización quedan exentos del decaimiento.
 
 === Cuadrática mal condicionada
 
@@ -71,16 +70,9 @@ Los métodos adaptativos superan a SGD y Momentum en alrededor de un punto tras 
 
 == Planificadores y recorte del gradiente
 
-Los tres planificadores implementados se definen en la @tab:planificadores. El calentamiento evita dar pasos grandes mientras m y v todavía son estimaciones ruidosas, y el coseno reduce η suavemente hasta cero, lo que elimina la oscilación final observada en RMSProp. Los modelos de lenguaje de este trabajo usan AdamW (λ = 10⁻²) con calentamiento durante 50 pasos seguido de un coseno hasta el paso 600.
-
-#tabla(
-  [Planificadores de la tasa de aprendizaje.],
-  columns: (auto, 1fr),
-  [*Planificador*], [*Tasa en el paso t*],
-  [`StepLR`], [$eta_0 gamma^(floor(t \/ s))$],
-  [`CosineAnnealingLR`], [$eta_"min" + 1/2 (eta_0 - eta_"min")(1 + cos(pi t \/ T))$],
-  [`WarmupCosine`], [$eta_0 (t + 1) \/ T_w$ durante los primeros $T_w$ pasos y, a continuación, coseno hasta T],
-) <tab:planificadores>
+El framework ofrece tres planificadores de la tasa de aprendizaje. El de paso fijo (`StepLR`) multiplica la tasa por un factor γ cada s pasos, $eta_t = eta_0 gamma^(floor(t \/ s))$. El coseno (`CosineAnnealingLR`) la reduce suavemente desde $eta_0$ hasta $eta_"min"$ a lo largo de T pasos,
+$ eta_t = eta_"min" + 1/2 (eta_0 - eta_"min")(1 + cos(pi t \/ T)), $
+y el calentamiento seguido de coseno (`WarmupCosine`) la hace crecer linealmente, $eta_t = eta_0 (t + 1) \/ T_w$, durante los primeros $T_w$ pasos, para luego continuar con el coseno hasta T. El calentamiento evita dar pasos grandes mientras m y v todavía son estimaciones ruidosas, y el coseno elimina la oscilación final observada en RMSProp al llevar η a cero. Los modelos de lenguaje de este trabajo usan AdamW (λ = 10⁻²) con calentamiento durante 50 pasos seguido de un coseno hasta el paso 600.
 
 El recorte del gradiente se aplica sobre la norma global, $g <- g dot min(1, c \/ norm(g))$, calculada sobre todos los parámetros a la vez para conservar la dirección del gradiente. Si la norma resulta infinita o indefinida, el framework lanza un error en lugar de propagar valores NaN.
 

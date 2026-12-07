@@ -14,21 +14,21 @@ El agrupamiento máximo aplica im2col a cada canal por separado, guarda la posic
 
 == Normalización por lotes (Ec. 22)
 
-`BatchNorm1d` normaliza cada característica con la media μ y la varianza s² del mini-lote, $hat(x) = (x - mu) \/ sqrt(s^2 + epsilon)$, y luego aplica la transformación afín $y = gamma hat(x) + beta$ @ioffe2015batch. `BatchNorm2d` reordena el tensor de forma (m, C, H, W) a (m·H·W, C) y reutiliza el mismo código, de modo que cada canal tiene una única estadística calculada sobre el lote y las posiciones. La @tab:bn contrasta su comportamiento en entrenamiento y en evaluación.
+`BatchNorm1d` normaliza cada característica con la media μ y la varianza s² del mini-lote, $hat(x) = (x - mu) \/ sqrt(s^2 + epsilon)$, y luego aplica la transformación afín $y = gamma hat(x) + beta$ @ioffe2015batch. `BatchNorm2d` reordena el tensor de forma (m, C, H, W) a (m·H·W, C) y reutiliza el mismo código, de modo que cada canal tiene una única estadística calculada sobre el lote y las posiciones. La capa se comporta de manera distinta según el modo, como se describe a continuación.
 
-#tabla(
-  [BatchNorm en entrenamiento y en evaluación.],
-  columns: (auto, 1fr, 1fr),
-  [], [*Entrenamiento*], [*Evaluación*],
-  [μ y s²], [las del mini-lote], [las acumuladas (`running_mean`, `running_var`)],
-  [Estadísticas acumuladas], [media móvil con momento 0.1, con la varianza corregida por m/(m − 1)], [no cambian],
-  [Paso hacia atrás], [μ y s² dependen de x y entran en el gradiente (Ec. 22)], [μ y s² son constantes y dx = Gγ/√(s² + ε)],
-  [Salida de un ejemplo], [depende de los demás ejemplos del lote], [depende solo de ese ejemplo],
-) <tab:bn>
+=== Comportamiento en entrenamiento
 
-La propagación hacia atrás implementa tal cual la forma compacta de la Ec. 22, $d x = gamma \/ (m sqrt(s^2 + epsilon)) (m G - sum G - hat(x) sum G hat(x))$. Durante el desarrollo aparecieron, no obstante, dos errores que la verificación numérica no podía detectar (bitácora, caso 8). El primero era que el paso hacia atrás leía el modo actual del módulo, de modo que, si se llamaba a `eval()` entre ambos pasos, usaba la fórmula equivocada; ahora el modo se guarda en la caché del paso hacia adelante. El segundo era que, con un solo valor por característica durante el entrenamiento, la varianza del lote se anulaba y arrastraba a cero la varianza acumulada, por lo que ahora ese caso produce un error explícito, aunque en evaluación sigue permitiéndose un único ejemplo.
+Durante el entrenamiento, la capa normaliza con la media y la varianza del mini-lote y, al mismo tiempo, actualiza unas estadísticas acumuladas mediante una media móvil con momento 0.1, en la que la varianza se corrige por el factor m/(m − 1) para que resulte insesgada. Como μ y s² dependen de la entrada, también intervienen en el gradiente, y la propagación hacia atrás implementa tal cual la forma compacta de la Ec. 22,
+$ d x = gamma / (m sqrt(s^2 + epsilon)) (m G - sum G - hat(x) sum G hat(x)). $
+Una consecuencia de este modo es que la salida de cada ejemplo depende de los demás ejemplos del lote, ya que se normaliza con estadísticas que cambian en cada mini-lote. Ese ruido, parecido al del _dropout_, explica que BatchNorm tenga cierto efecto regularizador, si bien su función principal es estabilizar y acelerar el entrenamiento, y con pocos datos no basta por sí sola para reducir la brecha de generalización (@sec:regularizacion).
 
-En entrenamiento, μ y s² cambian con cada mini-lote, de manera que cada ejemplo se normaliza con un ruido que depende de los demás, de forma parecida al _dropout_. Esa es la razón por la que BatchNorm tiene cierto efecto regularizador, si bien su función principal es estabilizar y acelerar el entrenamiento, y con pocos datos no basta por sí sola para reducir la brecha de generalización (@sec:regularizacion).
+=== Comportamiento en evaluación
+
+En evaluación, la capa usa las estadísticas acumuladas como constantes, de modo que la salida de un ejemplo depende únicamente de ese ejemplo y el gradiente se reduce a dx = Gγ/√(s² + ε). Las estadísticas acumuladas no cambian en este modo.
+
+=== Errores que la verificación numérica no detectaba
+
+Durante el desarrollo aparecieron dos errores de BatchNorm que la verificación numérica no podía detectar, porque no afectan a la relación entre el paso hacia adelante y su derivada (bitácora, caso 8). El primero era que el paso hacia atrás leía el modo actual del módulo, de modo que, si se llamaba a `eval()` entre ambos pasos, usaba la fórmula equivocada; ahora el modo se guarda en la caché del paso hacia adelante. El segundo era que, con un solo valor por característica durante el entrenamiento, la varianza del lote se anulaba y arrastraba a cero la varianza acumulada, por lo que ahora ese caso produce un error explícito, aunque en evaluación sigue permitiéndose un único ejemplo.
 
 == Preparación de los datos de CIFAR-10
 
@@ -42,17 +42,7 @@ Todas las filas de la tabla de H2 correspondientes a esta sección aprueban (@an
 
 La red usada en los tres conjuntos de datos tiene dos bloques convolucionales, cada uno formado por una convolución de 3 × 3, BatchNorm2d, ReLU y un agrupamiento máximo de 2 × 2, con 16 y 32 canales respectivamente, seguidos de un _dropout_ con probabilidad de conservación 0.7, una capa densa de 128 unidades con ReLU y la capa de salida de 10 clases. Como las convoluciones usan relleno 1, solo el agrupamiento reduce el tamaño espacial, que pasa de 28 a 14 y luego a 7 en MNIST, y de 32 a 16 y luego a 8 en CIFAR-10. El modelo tiene 207,018 parámetros en MNIST y Fashion-MNIST y 268,746 en CIFAR-10, de los cuales cerca del 97 % pertenecen a la primera capa densa, mientras que las dos convoluciones suman apenas 4,800 (cifras calculadas a partir de la arquitectura, que no figuran en los archivos JSON).
 
-El entrenamiento fue igual en los tres conjuntos, con entropía cruzada fusionada, AdamW (η = 2·10⁻³ y decaimiento desacoplado de 10⁻⁴), lotes de 64, planificador coseno hasta cero, recorte del gradiente con c = 5 y parada temprana con paciencia de 4 épocas, restaurando al final el mejor modelo, y semilla 0. Para ahorrar tiempo, la validación usó las primeras 2,000 de las 5,000 imágenes reservadas, mientras que la prueba usó las 10,000 completas. La @tab:cnnconf indica lo que varió entre conjuntos, y la @tab:cnnres, los resultados.
-
-#tabla(
-  [Configuración de las corridas de la red convolucional.],
-  columns: 5,
-  align: (left, center, right, right, left),
-  [*Conjunto*], [*Entrada*], [*Épocas*], [*Ejemplos de entrenamiento*], [*Aumento*],
-  [MNIST], [1×28×28], [3], [55,000 (todos)], [no],
-  [Fashion-MNIST], [1×28×28], [5], [55,000 (todos)], [no],
-  [CIFAR-10], [3×32×32], [10], [20,000 de 45,000], [recorte y volteo],
-) <tab:cnnconf>
+El entrenamiento fue igual en los tres conjuntos, con entropía cruzada fusionada, AdamW (η = 2·10⁻³ y decaimiento desacoplado de 10⁻⁴), lotes de 64, planificador coseno hasta cero, recorte del gradiente con c = 5 y parada temprana con paciencia de 4 épocas, restaurando al final el mejor modelo, y semilla 0. Para ahorrar tiempo, la validación usó las primeras 2,000 de las 5,000 imágenes reservadas, mientras que la prueba usó las 10,000 completas. Entre un conjunto y otro solo variaron los datos y la duración del entrenamiento. En MNIST y Fashion-MNIST, con imágenes de 1 × 28 × 28, se usaron las 55,000 imágenes de entrenamiento durante 3 y 5 épocas, respectivamente, y sin aumento de datos. En CIFAR-10, con imágenes de 3 × 32 × 32, se entrenó durante 10 épocas con 20,000 de las 45,000 imágenes disponibles y con el aumento de recorte y volteo descrito antes. La @tab:cnnres recoge los resultados.
 
 #tabla(
   [Resultados de la red convolucional (`results/exp_cnn_*.json`).],
