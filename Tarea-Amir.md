@@ -18,12 +18,12 @@ pip install -r requirements.txt
 python -m pytest -q tests                 # debe decir: 110 passed
 ```
 
-- [ ] `110 passed` en tu PC.
+- [x] `110 passed` en tu PC.
 - Ejecuta todo desde la raíz del repo. Los datasets se descargan en `./data/`, que **no se sube** (está en `.gitignore`).
 
 ## 2. Experimentos
 
-- [ ] Vuelve a correr H2 y H1:
+- [x] Vuelve a correr H2 y H1 (06/12: H2 25/25 PASS; H1 = 98.39 %, no 98.45 %: la corrida no es reproducible bit a bit):
   ```powershell
   python experiments/reporte_gradcheck.py          # debe decir: 25/25 módulos PASS
   python experiments/exp_mnist_mlp.py --download   # H1: ~98.4 %, unos minutos

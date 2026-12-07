@@ -17,12 +17,12 @@
 | Conv2d s=2 p=1 | Ec. 24 | 3 | ✔ PASS | 0.02 | 4.6e-09 | 1.5e-10 |  |
 | MaxPool2d | Sec. 3.7.1 | 1 | ✔ PASS | 0.00 | 4.6e-10 | 5.9e-11 | input: 72/96 elem. bajo resolución |
 | AvgPool2d | Sec. 3.7.1 | 1 | ✔ PASS | 0.00 | 2.6e-10 | 2.6e-11 |  |
-| RNN (BPTT) | Ec. 25 | 4 | ✔ PASS | 0.03 | 2.1e-08 | 2.4e-10 |  |
-| LSTM (BPTT) | Ec. 27 | 3 | ✔ PASS | 0.16 | 6.4e-08 | 1.1e-10 |  |
+| RNN (BPTT) | Ec. 25 | 4 | ✔ PASS | 0.02 | 2.1e-08 | 2.1e-10 |  |
+| LSTM (BPTT) | Ec. 27 | 3 | ✔ PASS | 0.08 | 2.1e-08 | 1.1e-10 |  |
 | MultiHeadAttention | Ec. 29 | 9 | ✔ PASS | 0.04 | 1.1e-08 | 1.9e-10 | Wk.b: inconcluso (|g| bajo resolución) |
 | MHA causal | Ec. 28-29 | 9 | ✔ PASS | 0.06 | 9.6e-08 | 2.6e-10 | Wk.b: inconcluso (|g| bajo resolución) |
 | Residual | Ec. 30 | 3 | ✔ PASS | 0.02 | 2.5e-09 | 2.0e-10 |  |
-| TransformerBlock pre-LN | Sec. 3.7.4 | 17 | ✔ PASS | 0.18 | 1.7e-07 | 8.7e-10 | block.layers.0.fn.sub.layers.0.Wk.b: inconcluso (|g| bajo resolución) |
+| TransformerBlock pre-LN | Sec. 3.7.4 | 17 | ✔ PASS | 0.18 | 9.9e-08 | 1.1e-09 | block.layers.0.fn.sub.layers.0.Wk.b: inconcluso (|g| bajo resolución) |
 | Softmax + CE | Prop. 1 | 1 | ✔ PASS | 0.00 | 3.2e-10 | 7.5e-12 |  |
 | CE + label smoothing | Sec. 3.6 | 1 | ✔ PASS | 0.00 | 1.4e-10 | 8.6e-12 |  |
 | MSE | Sec. 3.1 | 1 | ✔ PASS | 0.00 | 8.6e-11 | 6.7e-12 |  |

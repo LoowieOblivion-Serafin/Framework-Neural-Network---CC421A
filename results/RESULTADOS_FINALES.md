@@ -6,7 +6,7 @@ Generado por `experiments/make_resultados_finales.py`. Cada cifra sale del JSON 
 
 | Conjunto de datos | Modelo | Epocas / ejemplos | Exactitud de test | JSON de origen |
 |---|---|---|---|---|
-| MNIST | MLP (H1) | 15 / todo (55,000) | 98.45 % | `results/h1_mnist_mlp.json` |
+| MNIST | MLP (H1) | 15 / todo (55,000) | 98.39 % | `results/h1_mnist_mlp.json` |
 | MNIST | CNN | 3 / todo (55,000) | 98.89 % | `results/exp_cnn_mnist.json` |
 | Fashion-MNIST | CNN | 5 / todo (55,000) | 91.20 % | `results/exp_cnn_fashion.json` |
 | CIFAR-10 | CNN | 10 / 20,000 | 65.87 % | `results/exp_cnn_cifar10.json` |
