@@ -276,9 +276,7 @@
 )
 #v(1.2em)
 #nota[
-  Usamos diferencias centradas con $h = 10^(-5)$ y un tercer resultado, _inconcluso_, \
-  para que un backward que devuelve cero no apruebe. \
-  Así apareció un error real en la LSTM, con dos derivadas intercambiadas.
+  Usamos _gradient checking_, con diferencias centradas y $epsilon = 10^(-5)$.
 ]
 #fuente[`results/gradcheck.md`]
 
