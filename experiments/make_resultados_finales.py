@@ -70,6 +70,16 @@ def fila_shakes(ds, modelo, fname):
             f"{d['final_val_loss']:.4f} (perdida de val.) | `results/{fname}` |")
 
 
+def maquinas():
+    """CPU donde se midieron los tiempos (campo `maquina` del JSON; las corridas antiguas no lo tienen)."""
+    cpus = {}
+    for ds in ("mnist", "fashion", "cifar10"):
+        d = load(f"exp_cnn_{ds}.json")
+        if d is not None:
+            cpus.setdefault(d.get("maquina", {}).get("cpu", "no registrado"), []).append(ds)
+    return cpus
+
+
 def tiempos():
     out = []
     for ds, nombre in [("mnist", "MNIST"), ("fashion", "Fashion-MNIST"), ("cifar10", "CIFAR-10")]:
@@ -100,8 +110,15 @@ def main():
           "| Conjunto de datos | Modelo | Iteraciones | Perdida de validacion final | JSON de origen |",
           "|---|---|---|---|---|"]
     L += [fila_shakes(*r) for r in SHAKES]
-    L += ["", "## Limitaciones", "",
-          "- **Velocidad (NumPy puro, solo CPU):**"]
+    cpus = maquinas()
+    donde = "; ".join(f"{cpu} ({', '.join(ds)})" for cpu, ds in cpus.items()) or PEND
+    L += ["", "**Constantes del generador (no son campos del JSON):** el total de ejemplos de "
+          "entrenamiento tras separar 5,000 de validacion (55,000 en MNIST y Fashion-MNIST, 45,000 en "
+          "CIFAR-10) y la semilla 0, que `exp_cnn.py` y `exp_mnist_mlp.py` fijan en el codigo. En la CNN "
+          "la validacion usa solo los primeros 2,000 de esos 5,000 ejemplos (`exp_cnn.py`).", ""]
+    L += ["## Limitaciones", "",
+          f"- **Velocidad (NumPy puro, solo CPU; campo `maquina.cpu` del JSON: {donde}):** los tiempos "
+          "dependen de la maquina y no son comparables con corridas hechas en otra computadora."]
     L += ["  " + t for t in tiempos()]
     L += ["- **Escala reducida en CIFAR-10:** se entrena con un subconjunto (campo `n_train` del JSON) y "
           "pocas epocas; la exactitud no es comparable con la de modelos entrenados con todo el conjunto.",
@@ -112,6 +129,7 @@ def main():
           "python experiments/exp_cnn.py --dataset cifar10 --epochs 10 --n-train 20000 --download",
           "python experiments/exp_cnn.py --dataset mnist --epochs 3 --download",
           "python experiments/exp_cnn.py --dataset fashion --epochs 5 --download",
+          "python experiments/graficar_cnn.py          # -> results/figures/exp_cnn_curvas.png",
           "python experiments/make_resultados_finales.py", "```", ""]
     out = os.path.join(RESULTS, "RESULTADOS_FINALES.md")
     with open(out, "w", encoding="utf-8") as f:

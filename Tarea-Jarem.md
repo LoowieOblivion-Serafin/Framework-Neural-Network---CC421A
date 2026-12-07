@@ -38,7 +38,7 @@ python -m pytest -q tests                 # debe decir: 110 passed
   ```
 - [x] (Opcional, como comparación) MLP en Fashion-MNIST: `python experiments/exp_mnist_mlp.py --dataset fashion --download`
 - [x] Comprueba que cada corrida dejó su `results/exp_cnn_<dataset>.json`. El tiempo de cada época ya queda guardado en el JSON (`history[i]["time_s"]`): tómalo de ahí, no lo anotes a mano.
-- [ ] (Opcional) Si quieres capturas de Weights & Biases para el informe, corre MNIST con `--wandb` (antes: `pip install wandb` y `wandb login`). Si nadie lo hace, Amir quita del informe la afirmación de que se usó W&B.
+- [ ] (Opcional) Si quieres capturas de Weights & Biases para el informe, corre MNIST con `--wandb` (antes: `pip install wandb` y `wandb login`). Si nadie lo hace, Amir quita del informe la afirmación de que se usó W&B. **06/12: no se usó; confirmado a Amir (ver `docs/INFORME_SECCION_JAREM.md`, notas para el integrador).**
 - Cada corrida también guarda el modelo entrenado en `results/<dataset>_cnn.npz` (≈ 1 MB). Se sube con `git add results`; está bien así.
 
 ## 3. Tabla final de resultados (el viernes 4, porque la usa todo el equipo)
@@ -64,7 +64,7 @@ Preguntas probables que respondes tú:
 
 ## 5. Informe y exposición
 
-- [ ] **Tu sección del informe (sábado 5):** CNN, normalización y resultados finales por conjunto de datos, con la tabla del punto 3.
+- [x] **Tu sección del informe (sábado 5):** CNN, normalización y resultados finales por conjunto de datos, con la tabla del punto 3. (Borrador del 06/12 en `docs/INFORME_SECCION_JAREM.md`.)
 - [ ] **Tus diapositivas (domingo 6):** bloque 4, más la **demo en vivo**: `python -m pytest -q tests`, que corre los 110 tests en unos 2 s. Pruébala antes en la PC con la que se va a exponer.
 - [ ] Ensayo general del domingo, cronometrado.
 

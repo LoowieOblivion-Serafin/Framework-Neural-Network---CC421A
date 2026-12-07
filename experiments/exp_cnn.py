@@ -7,7 +7,7 @@ Uso:
 """
 import argparse
 
-from _common import make_logger, save_json
+from _common import machine_info, make_logger, save_json
 
 import dlcero as dl
 from dlcero import nn, optim
@@ -64,7 +64,8 @@ def main():
     logger.finish()
     model.save(f"results/{args.dataset}_cnn.npz")
     save_json(f"exp_cnn_{args.dataset}.json", {"config": vars(args), "test_acc": test_acc,
-                                               "test_loss": test_loss, "history": hist})
+                                               "test_loss": test_loss, "maquina": machine_info(),
+                                               "history": hist})
 
 
 if __name__ == "__main__":

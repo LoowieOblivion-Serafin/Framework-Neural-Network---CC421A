@@ -33,6 +33,30 @@ def savefig(fig, name):
     return path
 
 
+def machine_info():
+    """CPU, sistema y versiones, para que los tiempos por epoca de un JSON digan donde se midieron."""
+    import platform
+
+    import numpy as np
+    cpu = platform.processor() or "desconocido"
+    try:
+        if sys.platform == "win32":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                cpu = winreg.QueryValueEx(k, "ProcessorNameString")[0].strip()
+        elif os.path.exists("/proc/cpuinfo"):
+            with open("/proc/cpuinfo", encoding="utf-8") as f:
+                cpu = next((l.split(":", 1)[1].strip() for l in f if l.startswith("model name")), cpu)
+        elif sys.platform == "darwin":
+            import subprocess
+            cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+    except Exception:  # noqa: BLE001  (el nombre del CPU es informativo; nunca debe romper la corrida)
+        pass
+    return {"cpu": cpu, "nucleos_logicos": os.cpu_count(), "sistema": platform.platform(),
+            "python": platform.python_version(), "numpy": np.__version__}
+
+
 def make_logger(args, config):
     """PrintLogger siempre; WandbLogger si se pasa --wandb."""
     from dlcero.train import HistoryLogger, MultiLogger, WandbLogger
