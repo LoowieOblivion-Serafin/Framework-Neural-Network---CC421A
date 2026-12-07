@@ -89,8 +89,10 @@ recorremos ejemplos ni posiciones uno por uno. El max pooling usa el mismo im2co
 vez de multiplicar toma el máximo de cada columna.
 
 **[8] En el backward col2im suma el gradiente de las ventanas solapadas.**
-En el backward, el gradiente del kernel es G por X col transpuesta y el de X col es K
-transpuesta por G. Falta devolver ese gradiente a la imagen, y de eso se encarga col2im.
+En el backward, la capa recibe G, que es el gradiente de la pérdida respecto de su salida
+Y, es decir, G igual a dL entre dY, con la misma forma que el producto K por X col. Con G,
+el gradiente del kernel es G por X col transpuesta, el de X col es K transpuesta por G, y el
+del bias es la suma de G sobre todas las posiciones. Falta devolver ese gradiente a la imagen, y de eso se encarga col2im.
 Como las ventanas se solapan, un mismo píxel aparece en varias columnas. La cuadrícula lo
 muestra. Con un kernel de 3 × 3 y stride 1, la esquina está en una sola ventana y el centro
 en nueve, así que el centro debe recibir nueve aportes. Si col2im asignara en vez de sumar,
@@ -137,10 +139,11 @@ pasar el gradiente sin atenuarlo. Ahora mi compañero presenta los experimentos.
 
 **[13] Configuración de los modelos de imágenes.**
 Empiezo por cómo entrenamos. Para MNIST usamos un perceptrón de 784 a 512, a 256 y a 10
-neuronas, con ReLU, Dropout que conserva el 80 % de las neuronas e inicialización He. Lo
+neuronas, con ReLU, Dropout que conserva el 80 % de las neuronas e inicialización He. La
+pérdida es softmax con entropía cruzada, la misma de la diapositiva del backward. Lo
 entrenamos con AdamW, tasa de aprendizaje de 10⁻³, lotes de 128 y 15 épocas. Tiene 535,818
-parámetros. La red convolucional es la que vimos antes, con dos bloques de 16 y 32 canales.
-Usamos AdamW con tasa de 2 por 10⁻³ y planificador coseno. Entrenamos 3 épocas en MNIST, 5
+parámetros. La red convolucional es la que vimos antes, con dos bloques de 16 y 32 canales, y
+usa la misma pérdida que el perceptrón. Usamos AdamW con tasa de 2 por 10⁻³ y planificador coseno. Entrenamos 3 épocas en MNIST, 5
 en Fashion-MNIST y 10 en CIFAR-10, este último con 20,000 imágenes y aumento de datos.
 
 **[14] La CNN supera al perceptrón con el 39 % de sus parámetros.**
@@ -156,8 +159,11 @@ los pesos compartidos.
 Para secuencias hicimos dos experimentos. El primero es una serie de tiempo sintética con
 dos ondas y ruido. Cada modelo ve una ventana de 30 valores y predice el siguiente.
 Comparamos una RNN, una LSTM y un Transformer de un bloque con 4 cabezas, que tienen 2,177,
-8,417 y 12,865 parámetros respectivamente. El segundo es un modelo de lenguaje por
-caracteres sobre _tiny Shakespeare_, con dos capas de dimensión 128 y 600 iteraciones. En
+8,417 y 12,865 parámetros respectivamente. Como aquí se predice un número, la pérdida es el
+error cuadrático medio. El segundo es un modelo de lenguaje por
+caracteres sobre _tiny Shakespeare_, con dos capas de dimensión 128 y 600 iteraciones. Ahí
+volvemos a la entropía cruzada de las imágenes, pero promediada sobre cada carácter
+predicho, porque en cada posición el modelo clasifica el carácter siguiente. En
 los dos usamos AdamW y recortamos la norma del gradiente en 1.
 
 **[16] A 59 pasos la RNN casi no recibe gradiente y la LSTM conserva el 4 %.**

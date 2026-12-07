@@ -392,9 +392,11 @@
   }),
   [
     #std.align(center)[
-      $ (partial L) / (partial K) = G X_"col"^T, quad (partial L) / (partial X_"col") = K^T G $
+      $ G = (partial L) / (partial Y), quad Y = K X_"col" + b $
+      #text(size: 14pt, fill: suave)[gradiente que llega de la capa siguiente]
+      $ (partial L) / (partial K) = G X_"col"^T, quad (partial L) / (partial X_"col") = K^T G, quad (partial L) / (partial b) = G bold(1) $
     ]
-    #v(0.6em)
+    #v(0.4em)
     #nota[
       Con un kernel 3 × 3 y stride 1, el píxel central \
       está en nueve ventanas y recibe nueve aportes. \
@@ -610,6 +612,7 @@
       std.align(center, text(size: 12pt, fill: suave)[$W^((1)), W^((2)), W^((3))$ de formas $(512, 784)$, $(256, 512)$ y $(10, 256)$])
     },
     hiper(
+      ([Pérdida], [softmax y entropía cruzada, \ $L = -(1 \/ m) sum_i log hat(y)_(i, y_i)$]),
       ([Regularización], [Dropout con $p_"keep" = 0.8$ e inicialización He]),
       ([Optimizador], [AdamW, $eta = 10^(-3)$, $lambda = 10^(-4)$]),
       ([Planificador], [una época de calentamiento y coseno]),
@@ -619,6 +622,7 @@
   ficha([Red convolucional],
     pila(([imagen], [Conv 3×3 \ 16 canales], [Conv 3×3 \ 32 canales], [Linear \ 128], [Linear \ 10])),
     hiper(
+      ([Pérdida], [la misma del perceptrón]),
       ([Cada bloque], [Conv, BatchNorm, ReLU y MaxPool]),
       ([Regularización], [Dropout con $p_"keep" = 0.7$]),
       ([Optimizador], [AdamW, $eta = 2 dot 10^(-3)$, $lambda = 10^(-4)$]),
@@ -657,7 +661,8 @@
       ([Datos], [dos ondas y ruido, 900 pasos de entrenamiento]),
       ([Transformer], [un bloque, 4 cabezas]),
       ([Optimizador], [AdamW, $eta = 3 dot 10^(-3)$, $lambda = 10^(-4)$]),
-      ([Entrenamiento], [MSE, lotes de 32, 30 épocas]),
+      ([Pérdida], [MSE, $L = (1 \/ 2m) sum_i (hat(y)_i - y_i)^2$]),
+      ([Entrenamiento], [lotes de 32, 30 épocas]),
       ([Recorte], [norma máxima 1.0]),
       ([Parámetros], [2,177, 8,417 y 12,865]),
     )),
@@ -666,6 +671,7 @@
     hiper(
       ([Corpus], [_tiny Shakespeare_]),
       ([Modelos], [RNN, LSTM o Transformer]),
+      ([Pérdida], [entropía cruzada, promedio por carácter]),
       ([Transformer], [4 cabezas por capa, FFN de $4d$]),
       ([Optimizador], [AdamW, $eta = 3 dot 10^(-3)$, $lambda = 10^(-2)$]),
       ([Planificador], [calentamiento de 50 pasos y coseno]),
