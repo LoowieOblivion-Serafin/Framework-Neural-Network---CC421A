@@ -102,7 +102,7 @@ donde la red de alimentación directa está formada por una capa densa de d a 4d
 
 == Modelos de lenguaje por carácter en _tiny Shakespeare_
 
-Los tres modelos recurrentes y de atención se compararon en la predicción del siguiente carácter de _tiny Shakespeare_, un texto de 1,115,394 caracteres con un vocabulario de 65 símbolos, del que se reservó el 10 % para validación. Todos compartieron la configuración, con dimensión 128, dos capas, secuencias de 64 caracteres, lotes de 32, 600 iteraciones, AdamW (η = 3·10⁻³, λ = 10⁻²) con calentamiento y coseno, y recorte con c = 1; el Transformer usó, además, cuatro cabezas. La @tab:char resume los resultados y la @tab:charevol, su evolución.
+Los tres modelos recurrentes y de atención se compararon en la predicción del siguiente carácter de _tiny Shakespeare_, un texto de 1,115,394 caracteres con un vocabulario de 65 símbolos, del que se reservó el 10 % para validación. Todos compartieron la configuración, con dimensión 128, dos capas, secuencias de 64 caracteres, lotes de 32, 600 iteraciones, AdamW (η = 3·10⁻³, λ = 10⁻²) con calentamiento y coseno, y recorte con c = 1; el Transformer usó, además, cuatro cabezas. La @tab:char resume los resultados, y la @tab:charevol y la @fig:char muestran su evolución.
 
 #tabla(
   [Modelos de lenguaje por carácter en _tiny Shakespeare_ (`results/exp_char_*.json`).],
@@ -125,16 +125,23 @@ Los tres modelos recurrentes y de atención se compararon en la predicción del 
   [Transformer], [2.56], [2.30], [2.12], [2.00], [1.97], [1.97],
 ) <tab:charevol>
 
+// Cada PNG (1012 × 426 px) tiene dos paneles; se recorta cada mitad para formar una cuadrícula de 2 × 3.
+#let panel(archivo, x0, x1) = layout(sz => {
+  let w = sz.width
+  let d = w * 1012 / (x1 - x0)
+  box(width: w, height: d * 426 / 1012, clip: true, place(top + left, dx: -d * x0 / 1012, image("/results/figures/" + archivo, width: d)))
+})
+#let modelos = ("exp_char_rnn.png", "exp_char_lstm.png", "exp_char_transformer.png")
 #figure(
   grid(
-    columns: 3,
-    gutter: 6pt,
-    image("/results/figures/exp_char_rnn.png"),
-    image("/results/figures/exp_char_lstm.png"),
-    image("/results/figures/exp_char_transformer.png"),
+    columns: (1fr, 1fr, 1fr),
+    column-gutter: 8pt,
+    row-gutter: 10pt,
+    ..modelos.map(f => panel(f, 0, 477)),
+    ..modelos.map(f => panel(f, 477, 1012)),
   ),
-  caption: [Entropía cruzada y norma del gradiente durante el entrenamiento de la RNN, la LSTM y el Transformer (de izquierda a derecha).],
-)
+  caption: [Entrenamiento de la RNN, la LSTM y el Transformer (columnas, de izquierda a derecha). La fila superior muestra la entropía cruzada de entrenamiento y de validación, y la inferior, la norma global del gradiente antes del recorte.],
+) <fig:char>
 
 Con este presupuesto, que equivale a unos 1.2 millones de caracteres procesados (600 × 32 × 64), es decir, aproximadamente una pasada por el texto de entrenamiento, la red recurrente simple y el Transformer empatan, con 1.952 y 1.967 nats. La diferencia de 0.016 nats es menor que el ruido de la estimación, porque la validación usa solo cinco lotes, unos diez mil caracteres. La LSTM, en cambio, termina peor (2.112) y es también la que más tarda en arrancar, con 2.74 nats a las 100 iteraciones. Con 3.4 veces los parámetros de la red simple y cuatro compuertas por aprender, 600 pasos con una tasa decreciente no le alcanzan para aprovechar su memoria de largo plazo. Este resultado no contradice la teoría, puesto que la ventaja de la LSTM, que la @sec:rnn muestra en el flujo del gradiente, aparece con dependencias largas y entrenamientos prolongados, y además la LSTM aprueba la verificación numérica, lo que descarta un error de implementación. El Transformer, por su parte, sigue bajando de forma sostenida hasta el final y es el candidato a mejorar más con un entrenamiento más largo, aunque no lo afirmamos sin haber realizado esa corrida.
 
