@@ -329,18 +329,18 @@
   proyeccion(3, 4, 0.55, 0.35, 0.22, 0.5, 0.5, gris)
   // Aplanado hacia las capas densas.
   flecha((15.5, 0), (16.75, 0))
-  content((16.1, 0.4), text(size: 11pt, fill: suave)[aplanar])
+  content((16.1, 0.4), text(size: 11pt, fill: suave)[flatten])
   flecha((17.35, 0), (18.15, 0))
   // Leyenda de colores.
   rect((5.0, 3.75), (5.3, 4.05), fill: granate.transparentize(40%), stroke: 1pt + granate)
-  content((5.45, 3.9), text(size: 12pt)[ventana 3×3 de la convolución], anchor: "west")
+  content((5.45, 3.9), text(size: 12pt)[kernel 3×3 de la convolución], anchor: "west")
   rect((11.0, 3.75), (11.3, 4.05), fill: gris.transparentize(40%), stroke: 1pt + gris)
-  content((11.45, 3.9), text(size: 12pt)[ventana 2×2 del MaxPool], anchor: "west")
+  content((11.45, 3.9), text(size: 12pt)[ventana 2×2 del max pooling], anchor: "west")
 })
 #v(0.3em)
 #nota[
-  Cada convolución usa relleno 1 y va seguida de BatchNorm y ReLU. \
-  MaxPool se queda con el máximo de cada ventana 2×2 y reduce el mapa a la mitad.
+  Cada convolución usa padding 1 y stride 1, y va seguida de BatchNorm y ReLU. \
+  El max pooling 2×2 con stride 2 reduce el feature map a la mitad.
 ]
 #fuente[`experiments/exp_cnn.py`]
 
@@ -372,7 +372,10 @@
 })
 #v(0.8em)
 #std.align(center)[$ Y = K X_"col" + b $]
-#nota[Cada ventana pasa a ser una columna. Así no hay bucles sobre ejemplos ni posiciones.]
+#nota[
+  Cada parche pasa a ser una columna, sin bucles sobre ejemplos ni posiciones. \
+  El max pooling usa el mismo im2col y toma el máximo de cada columna.
+]
 
 == En el backward col2im suma el gradiente de las ventanas solapadas
 
@@ -393,7 +396,7 @@
     ]
     #v(0.6em)
     #nota[
-      Con un núcleo 3 × 3 y paso 1, el píxel central \
+      Con un kernel 3 × 3 y stride 1, el píxel central \
       está en nueve ventanas y recibe nueve aportes. \
       Si col2im asignara en lugar de sumar, \
       se perdería gradiente.
@@ -438,7 +441,7 @@
 #v(0.6em)
 #std.align(center)[$ h_t = tanh(W_x x_t + W_h h_(t-1) + b) $]
 #nota[
-  BPTT recorre la secuencia al revés y suma el gradiente de $W_h$ de todos los pasos. \
+  BPTT recorre la secuencia al revés y suma el gradiente de $W_h$ de todos los time steps. \
   En cada paso hacia atrás el gradiente se multiplica otra vez por $W_h^T$.
 ]
 
@@ -484,7 +487,7 @@
     $ h_t = o dot.o tanh(c_t) $
     #v(0.4em)
     #std.align(center, text(fill: granate, weight: "bold")[$ (partial c_t) / (partial c_(t-1)) = f $])
-    #nota[La derivada a lo largo de la celda \ no pasa por $W_h$. Con $f$ cerca de 1 \ el gradiente cruza casi intacto.]
+    #nota[La derivada a lo largo del cell state \ no pasa por $W_h$. Con $f$ cerca de 1 \ el gradiente cruza casi intacto.]
   ],
 )
 
@@ -500,8 +503,8 @@
     let w = (0.05, 0.12, 0.08, 0.15, 0.25, 0.35)
     let x(j) = j * 1.35
     // Consultas arriba, claves abajo.
-    content((-0.7, 3.2), text(size: 13pt, fill: suave)[consulta], anchor: "east")
-    content((-0.7, 0.4), text(size: 13pt, fill: suave)[claves], anchor: "east")
+    content((-0.7, 3.2), text(size: 13pt, fill: suave)[query], anchor: "east")
+    content((-0.7, 0.4), text(size: 13pt, fill: suave)[keys], anchor: "east")
     for j in range(8) {
       let futuro = j > q
       let relleno = if j == q { granate } else if futuro { luma(225) } else { luma(245) }
@@ -525,13 +528,13 @@
     #std.align(center)[$ S = (Q K^T) / sqrt(d_k) + M $]
     #std.align(center)[$ A = "softmax"(S), quad O = A V $]
     #v(0.4em)
-    #nota[El grosor de cada línea es el peso \ que la consulta da a esa clave. \ Los pesos de una fila suman 1.]
+    #nota[El grosor de cada línea es el peso \ que la query da a esa key. \ Los pesos de una fila suman 1.]
   ],
 )
 #v(0.3em)
 #nota[
   Dividir entre $sqrt(d_k)$ evita que la softmax se sature. \
-  La máscara $M$ vale $-infinity$ en las posiciones futuras, por eso su peso es 0.
+  La causal mask $M$ vale $-infinity$ en las posiciones futuras, por eso su peso es 0.
 ]
 #place(bottom + right, dy: -0.2em, text(size: 11pt, fill: suave)[Pesos ilustrativos])
 
@@ -556,21 +559,21 @@
       let y0 = 5.4 - k * 1.8
       cuadricula(3.0, y0, 5, 5, t: 0.3,
         color: (i, j) => if j > i { luma(215) } else { granate.lighten(100% - (pesos.at(k))(i, j) * 95%) })
-      content((4.75, y0 - 0.75), text(size: 13pt)[cabeza #(k + 1)], anchor: "west")
+      content((4.75, y0 - 0.75), text(size: 13pt)[head #(k + 1)], anchor: "west")
       content((4.75, y0 - 1.15), text(size: 11pt, fill: suave, nombres.at(k)), anchor: "west")
       flecha("x.east", (2.95, y0 - 0.75))
       flecha((6.7, y0 - 0.75), "cat.west")
     }
     caja(10.8, 2.3, "wo", $W_O$, w: 1.2, h: 1.2, relleno: rosa)
     flecha("cat.east", "wo.west")
-    content((5.3, -2.4), text(size: 13pt, fill: suave)[cada cabeza usa $d_k = 128 \/ 4 = 32$])
+    content((5.3, -2.4), text(size: 13pt, fill: suave)[cada head usa $d_k = 128 \/ 4 = 32$])
   }),
   lienzo(escala: 1.0cm, tam: 14pt, {
     import draw: *
     let bloque(y, n, c, r) = caja(0, y, n, c, w: 3.6, h: if n == "mha" { 1.3 } else { 1.0 }, relleno: r)
     let cx = 1.8
     bloque(0, "ln1", [LayerNorm], luma(238))
-    bloque(1.5, "mha", [Atención con \ 4 cabezas], rosa)
+    bloque(1.5, "mha", [Multi-head \ attention], rosa)
     opc((cx, 3.4), "s1", $+$)
     bloque(4.3, "ln2", [LayerNorm], luma(238))
     bloque(5.8, "ffn", [FFN con GELU], luma(238))
@@ -589,8 +592,8 @@
     flecha((-0.7, 7.7), "s2.west", color: granate, grosor: 1.2pt)
   }),
 )
-#nota[Los atajos residuales en granate dejan pasar el gradiente sin atenuarlo.]
-#place(bottom + right, dy: -0.2em, text(size: 11pt, fill: suave)[Patrones de las cabezas ilustrativos])
+#nota[Las residual connections en granate dejan pasar el gradiente sin atenuarlo.]
+#place(bottom + right, dy: -0.2em, text(size: 11pt, fill: suave)[Patrones de las heads ilustrativos])
 
 // ─────────────────────────────────────────────────────────────────────
 = Experimentación

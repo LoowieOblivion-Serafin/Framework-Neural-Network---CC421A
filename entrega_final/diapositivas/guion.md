@@ -71,61 +71,65 @@ complejas.
 
 **[6] La red convolucional reduce el tamaño y aumenta los canales.**
 Antes de entrar a la implementación, esta es la red convolucional que usamos. La entrada es
-una imagen de 28 × 28. Una ventana de 3 × 3, la que se ve en rojo, recorre la imagen y cada
-posición produce un valor en el mapa siguiente. Con 16 filtros salen 16 mapas del mismo
-tamaño, porque usamos relleno 1. Después de cada convolución van BatchNorm y ReLU, y luego
-un MaxPool de 2 × 2 que se queda con el máximo de cada ventana y reduce el mapa a la mitad.
-Repetimos el bloque con 32 filtros y llegamos a 7 × 7 × 32. Al final aplanamos y pasamos por
-dos capas densas, de 128 y de 10 neuronas. El tamaño baja mientras los canales suben.
+una imagen de 28 × 28. Un kernel de 3 × 3, el que se ve en rojo, recorre la imagen con
+stride 1, y cada posición produce un valor en el feature map siguiente. Con 16 filtros
+salen 16 feature maps del mismo tamaño, porque usamos padding 1. Después de cada
+convolución van BatchNorm y ReLU, y luego un max pooling de 2 × 2 con stride 2, que se queda
+con el máximo de cada ventana y reduce el mapa a la mitad. Repetimos el bloque con 32
+filtros y llegamos a 7 × 7 × 32. Al final hacemos flatten y pasamos por dos capas fully
+connected, de 128 y de 10 neuronas. El tamaño baja mientras los canales suben.
 
 **[7] Con im2col la convolución se vuelve un producto de matrices.**
-En el código, una convolución directa necesita varios bucles anidados, y en Python eso es muy lento. Lo
-que hacemos es tomar cada ventana de 3 × 3 de la imagen y desenrollarla como una columna de
-una matriz que llamamos X col. Con eso la convolución completa es un solo producto, el
-núcleo por X col más el sesgo, y el resultado se reordena a la forma de la salida. Así no
-recorremos ejemplos ni posiciones uno por uno.
+En el código, una convolución directa necesita varios bucles anidados, y en Python eso es
+muy lento. Lo que hacemos es tomar cada ventana de 3 × 3 de la imagen, es decir, cada
+parche que cubre el kernel, y desenrollarla como una columna de una matriz que llamamos
+X col. Con eso la convolución completa es un solo producto de matrices, el kernel por X col
+más el bias, y el resultado se reordena con un reshape a la forma de la salida. Así no
+recorremos ejemplos ni posiciones uno por uno. El max pooling usa el mismo im2col, pero en
+vez de multiplicar toma el máximo de cada columna.
 
 **[8] En el backward col2im suma el gradiente de las ventanas solapadas.**
-Hacia atrás, el gradiente del núcleo es G por X col transpuesta y el de X col es K
+En el backward, el gradiente del kernel es G por X col transpuesta y el de X col es K
 transpuesta por G. Falta devolver ese gradiente a la imagen, y de eso se encarga col2im.
 Como las ventanas se solapan, un mismo píxel aparece en varias columnas. La cuadrícula lo
-muestra. Con un núcleo de 3 × 3 y paso 1, la esquina está en una sola ventana y el centro
+muestra. Con un kernel de 3 × 3 y stride 1, la esquina está en una sola ventana y el centro
 en nueve, así que el centro debe recibir nueve aportes. Si col2im asignara en vez de sumar,
 perderíamos gradiente.
 
 **[9] La RNN aplica los mismos pesos en cada paso de tiempo.**
 Para datos secuenciales usamos redes recurrentes. A la izquierda está la celda con su bucle,
-y a la derecha la misma red desplegada en cuatro pasos. En cada paso el estado nuevo es la
-tangente hiperbólica de la entrada y el estado anterior, siempre con los mismos pesos. Para
-entrenarla usamos retropropagación a través del tiempo, que recorre la secuencia al revés y
-suma el gradiente de W h de todos los pasos. El problema está en las flechas rojas, porque
-en cada paso hacia atrás el gradiente vuelve a multiplicarse por W h transpuesta.
+y a la derecha la misma red desenrollada en cuatro time steps. En cada paso el hidden state
+nuevo es la tangente hiperbólica de la entrada y el hidden state anterior, siempre con los
+mismos pesos. Para entrenarla usamos backpropagation through time, o BPTT, que recorre la
+secuencia al revés y suma el gradiente de W h de todos los pasos. El problema está en las
+flechas rojas, porque en cada paso hacia atrás el gradiente vuelve a multiplicarse por W h
+transpuesta, y eso produce el vanishing gradient.
 
 **[10] La LSTM guarda su memoria en una celda que se actualiza sumando.**
-La LSTM resuelve ese problema con una celda de memoria, que es la línea roja de arriba. Hay
-cuatro compuertas. La de olvido f decide cuánto conservar, la de entrada i y el candidato g
-deciden qué agregar, y la de salida o decide qué mostrar. La clave es que la celda se
+La LSTM resuelve ese problema con un cell state, que es la línea roja de arriba. Hay cuatro
+gates. La forget gate f decide cuánto conservar, la input gate i y el candidato g deciden
+qué agregar, y la output gate o decide qué mostrar. La clave es que el cell state se
 actualiza sumando. Por eso la derivada de una celda respecto de la anterior es solo f y no
 pasa por W h. Si f está cerca de 1, el gradiente cruza muchos pasos casi intacto. Por eso
-inicializamos el sesgo de olvido en 1.
+inicializamos el bias de la forget gate en 1.
 
 **[11] En la atención cada posición mira hacia atrás con pesos aprendidos.**
-La atención trabaja distinto. Cada posición genera una consulta y la compara con las claves
-de todas las posiciones. En el ejemplo, la consulta marcada reparte su atención entre las
-seis posiciones anteriores, y el grosor de cada línea es el peso que le da. Esos pesos salen
-de una softmax y suman uno. Dividimos entre la raíz de d k para que la softmax no se sature y
-siga dando gradiente. La máscara causal pone menos infinito en las posiciones futuras, así
-su peso es cero y el modelo no puede ver lo que todavía no ocurre. Los pesos de la figura son
-ilustrativos.
+La atención trabaja distinto. Cada posición genera una query y la compara con las keys de
+todas las posiciones. En el ejemplo, la query marcada reparte su atención entre las seis
+posiciones anteriores, y el grosor de cada línea es el attention weight que le da. Esos
+pesos salen de una softmax y suman uno, y con ellos se promedian los values. Dividimos
+entre la raíz de d k para que la softmax no se sature y siga dando gradiente. La causal
+mask pone menos infinito en las posiciones futuras, así su peso es cero y el modelo no puede
+ver lo que todavía no ocurre. Los pesos de la figura son ilustrativos.
 
 **[12] El Transformer usa cuatro cabezas de atención en paralelo.**
-En lugar de una sola atención, el Transformer usa varias cabezas en paralelo. Nosotros usamos
-cuatro. Cada cabeza trabaja en un subespacio de dimensión 128 entre 4, es decir 32, y puede
-aprender un patrón distinto, como mirar la posición anterior o la primera. Los patrones de
-la figura son ilustrativos. Las salidas se concatenan y pasan por una proyección W O. A la
-derecha está el bloque completo. Primero se normaliza, luego viene la atención, después otra
-normalización y una red de dos capas con GELU. Los atajos residuales en rojo dejan pasar el
-gradiente sin atenuarlo. Ahora mi compañero presenta los experimentos.
+En lugar de una sola atención, el Transformer usa multi-head attention. Nosotros usamos
+cuatro heads. Cada head trabaja en un subespacio de dimensión 128 entre 4, es decir 32, y
+puede aprender un patrón distinto, como mirar el token anterior o el primero. Los patrones
+de la figura son ilustrativos. Las salidas se concatenan y pasan por una proyección W O. A
+la derecha está el bloque completo. Primero LayerNorm, luego la atención, después otro
+LayerNorm y un feed-forward de dos capas con GELU. Las residual connections en rojo dejan
+pasar el gradiente sin atenuarlo. Ahora mi compañero presenta los experimentos.
 
 ---
 
