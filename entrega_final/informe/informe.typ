@@ -24,6 +24,7 @@
 #set enum(numbering: "(i.)")
 #set heading(numbering: "1.1.1. ")
 #show raw.where(block: false): set text(size: 0.92em)
+#set par(first-line-indent: 1.5em, spacing: 0.9em)
 #show figure.where(kind: table): set figure.caption(position: top)
 
 #include "secciones/00-resumen.typ"

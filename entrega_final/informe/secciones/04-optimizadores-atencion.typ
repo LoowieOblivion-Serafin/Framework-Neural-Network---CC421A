@@ -2,56 +2,53 @@
 
 = Optimizadores, atención y modelos de lenguaje <sec:optim>
 
-== Optimizadores (Tabla 6, Ec. 18–19)
+== Optimizadores (Tabla 6, Ec. 18 y 19)
 
-Todos los optimizadores de `dlcero/optim.py` comparten la interfaz `step()`/`zero_grad()` sobre los `Parameter` del modelo. Cada uno solo define su regla de actualización `_update(p, estado)`:
+Todos los optimizadores comparten la misma interfaz, con los métodos `step()` y `zero_grad()` sobre los parámetros del modelo, y cada uno se distingue únicamente por su regla de actualización, que la @tab:reglas resume.
 
 #tabla(
   [Reglas de actualización por parámetro.],
   columns: (auto, 1fr),
   [*Optimizador*], [*Regla*],
   [SGD], [$theta <- theta - eta g$],
-  [Momentum (bola pesada)], [$v <- beta v + g; quad theta <- theta - eta v$],
-  [Nesterov], [$u <- beta u + g; quad theta <- theta - eta (g + beta u)$],
-  [AdaGrad], [$s <- s + g^2; quad theta <- theta - eta g \/ (sqrt(s) + epsilon)$],
-  [RMSProp], [$v <- rho v + (1 - rho) g^2; quad theta <- theta - eta g \/ (sqrt(v) + epsilon)$],
-  [Adam (Ec. 18) @kingma2015adam], [$m <- beta_1 m + (1 - beta_1) g; quad v <- beta_2 v + (1 - beta_2) g^2; quad theta <- theta - eta hat(m) \/ (sqrt(hat(v)) + epsilon)$],
-  [AdamW (Ec. 19) @loshchilov2019decoupled], [igual que Adam, más $theta <- theta - eta lambda theta$ fuera de m y v],
-)
+  [Momentum], [$v <- beta v + g, quad theta <- theta - eta v$],
+  [Nesterov], [$u <- beta u + g, quad theta <- theta - eta (g + beta u)$],
+  [AdaGrad], [$s <- s + g^2, quad theta <- theta - eta g \/ (sqrt(s) + epsilon)$],
+  [RMSProp], [$v <- rho v + (1 - rho) g^2, quad theta <- theta - eta g \/ (sqrt(v) + epsilon)$],
+  [Adam (Ec. 18) @kingma2015adam], [$m <- beta_1 m + (1 - beta_1) g, quad v <- beta_2 v + (1 - beta_2) g^2, quad theta <- theta - eta hat(m) \/ (sqrt(hat(v)) + epsilon)$],
+  [AdamW (Ec. 19) @loshchilov2019decoupled], [la regla de Adam más $theta <- theta - eta lambda theta$, aplicada fuera de m y v],
+) <tab:reglas>
 
-*Corrección de sesgo.* m y v parten de 0, así que en los primeros pasos subestiman sus valores. Se corrigen con $hat(m) = m \/ (1 - beta_1^t)$ y $hat(v) = v \/ (1 - beta_2^t)$. En t = 1, $hat(m) = g$ y $hat(v) = g^2$, de modo que el primer paso vale η·g/|g| = η·sign(g), sin importar la escala del gradiente (test `test_adam_first_step_is_lr_times_sign`).
+Como los momentos m y v de Adam parten de cero, en los primeros pasos subestiman sus valores, y por eso se corrigen mediante $hat(m) = m \/ (1 - beta_1^t)$ y $hat(v) = v \/ (1 - beta_2^t)$. En el primer paso se obtiene $hat(m) = g$ y $hat(v) = g^2$, de modo que la actualización vale η·sign(g) con independencia de la escala del gradiente, propiedad que verifica una de las pruebas del framework.
 
-*L2 acoplada frente a _weight decay_ desacoplado.* Con L2 acoplada, λθ se suma al gradiente _antes_ de entrar en m y v, y Adam lo divide entre $sqrt(hat(v))$. Los pesos con gradiente grande reciben poco decaimiento y los de gradiente pequeño, mucho: la regularización deja de ser uniforme. AdamW aplica λθ _después_ de la normalización adaptativa, igual para todos los pesos. Los sesgos y los γ/β de normalización se excluyen del decaimiento (`Parameter(decay=False)`). El test `test_adamw_differs_from_adam_l2` comprueba que las dos variantes dan actualizaciones distintas con el mismo λ.
+La diferencia entre la regularización L2 y el decaimiento desacoplado es más sutil. Con L2 acoplada, el término λθ se suma al gradiente antes de entrar en m y v, y en consecuencia Adam lo divide entre $sqrt(hat(v))$, de modo que los pesos con gradientes grandes reciben poco decaimiento y los de gradientes pequeños reciben mucho, y la regularización deja de ser uniforme. AdamW, en cambio, aplica λθ después de la normalización adaptativa, con la misma intensidad para todos los pesos. En ambos casos, los sesgos y los parámetros de normalización quedan exentos del decaimiento.
 
-=== Cuadrática mal condicionada (Fig. 4)
+=== Cuadrática mal condicionada
 
-$f(theta) = 1/2 theta^T A theta$ con A = diag(1, 25) (κ = 25) y θ₀ = (−4, 1.5). Fuente: `results/exp_optim_cuadratica.json`.
+El primer experimento minimiza $f(theta) = 1/2 theta^T A theta$ con A = diag(1, 25), cuyo número de condición es κ = 25, partiendo de θ₀ = (−4, 1.5). La @tab:cuadratica recoge la distancia al mínimo tras 60 y 300 pasos y el primer paso en que esa distancia baja de 10⁻⁶, y la @fig:cuadratica muestra las trayectorias.
 
 #tabla(
-  [Brecha f − f\* en la cuadrática con κ = 25 (`results/exp_optim_cuadratica.json`).],
+  [Distancia f − f\* al mínimo en la cuadrática con κ = 25 (`results/exp_optim_cuadratica.json`).],
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
-  [*Optimizador*], [*f − f\* tras 60 pasos*], [*f − f\* tras 300 pasos*], [*Primer paso bajo 10⁻⁶*],
+  [*Optimizador*], [*Tras 60 pasos*], [*Tras 300 pasos*], [*Primer paso bajo 10⁻⁶*],
   [SGD (η = 0.07)], [1.32·10⁻³], [9.8·10⁻¹⁹], [110],
-  [*Momentum (η = 0.03, β = 0.7)*], [*2.28·10⁻⁸*], [3.8·10⁻⁴⁶], [*44*],
+  [Momentum (η = 0.03, β = 0.7)], [*2.28·10⁻⁸*], [3.8·10⁻⁴⁶], [*44*],
   [Nesterov (η = 0.03, β = 0.7)], [2.87·10⁻⁷], [1.9·10⁻⁴⁰], [57],
   [AdaGrad (η = 0.5)], [1.19·10⁻²], [1.1·10⁻¹²], [158],
-  [RMSProp (η = 0.05, ρ = 0.9)], [5.10·10⁻¹], [*8.1·10⁻³*], [113#footnote[RMSProp sin planificador baja de 10⁻⁶ en el paso 113, pero no se queda ahí: sigue oscilando y a los 300 pasos su brecha vuelve a ser 8.1·10⁻³.]],
-  [RMSProp + coseno], [5.74·10⁻¹], [1.0·10⁻³¹], [122],
+  [RMSProp (η = 0.05, ρ = 0.9)], [5.10·10⁻¹], [8.1·10⁻³], [113#footnote[RMSProp sin planificador baja de 10⁻⁶ en el paso 113, pero no se mantiene allí, pues sigue oscilando y a los 300 pasos su distancia vuelve a ser de 8.1·10⁻³.]],
+  [RMSProp con coseno], [5.74·10⁻¹], [1.0·10⁻³¹], [122],
   [Adam (η = 0.1)], [2.57·10⁻²], [5.5·10⁻¹³], [157],
-  [Adam + coseno (η = 0.1)], [3.24·10⁻²], [2.2·10⁻⁹], [162],
-)
+  [Adam con coseno (η = 0.1)], [3.24·10⁻²], [2.2·10⁻⁹], [162],
+) <tab:cuadratica>
 
-#fig("fig4_optimizadores_cuadratica.png", [Trayectorias y convergencia de los optimizadores en la cuadrática con κ = 25.], width: 92%)
+#fig("fig4_optimizadores_cuadratica.png", [Trayectorias durante los primeros 60 pasos y distancia al mínimo durante 300 pasos en la cuadrática con κ = 25.], width: 92%) <fig:cuadratica>
 
-*Interpretación.*
-- *Momentum es el más rápido* (44 pasos, frente a 110 de SGD). En la dirección de curvatura alta (λ = 25), las oscilaciones se cancelan en el promedio de v. En la dirección plana (λ = 1) los gradientes se suman y la velocidad efectiva crece hasta η/(1 − β).
-- *RMSProp sin planificador no converge*: a los 300 pasos aún le queda 8.1·10⁻³. Divide entre $sqrt(v) approx |g|$, así que su paso tiene magnitud ≈ η en cada coordenada aunque θ esté cerca del mínimo, y oscila alrededor de él. Con el *coseno*, η → 0 y la oscilación se apaga: el mismo RMSProp llega a 10⁻³¹.
-- Los métodos adaptativos (AdaGrad, Adam) no ganan en este problema. Con solo dos coordenadas y A diagonal, un Momentum bien sintonizado ya compensa el mal condicionamiento.
+Momentum resulta el método más rápido, ya que alcanza la tolerancia en 44 pasos frente a los 110 de SGD. La explicación es que, en la dirección de curvatura alta, el gradiente cambia de signo de un paso a otro y sus oscilaciones se cancelan en el promedio v, mientras que en la dirección plana los gradientes conservan el signo, se acumulan y elevan la velocidad efectiva hasta η/(1 − β). RMSProp sin planificador, en cambio, no llega a converger, porque al dividir entre $sqrt(v) approx |g|$ su paso conserva una magnitud cercana a η en cada coordenada aun en las proximidades del mínimo, de modo que oscila a su alrededor. Basta con añadir un planificador coseno, que lleva η a cero, para que la oscilación se apague y el mismo método llegue a 10⁻³¹. Por último, los métodos adaptativos no aportan ventajas en este problema, dado que, con solo dos coordenadas y una matriz diagonal, un Momentum bien sintonizado ya compensa el mal condicionamiento.
 
-=== MLP en MNIST
+=== Perceptrón multicapa en MNIST
 
-MLP 784–256–128–10 con ReLU, lote 128, 5 épocas y la misma semilla para todos. Fuente: `results/exp_optimizadores_mnist.json`.
+El segundo experimento entrena un perceptrón con capas de 784, 256, 128 y 10 unidades y ReLU, con lotes de 128 ejemplos, durante 5 épocas y con la misma semilla para todos los optimizadores. Los resultados figuran en la @tab:optmnist y la @fig:optmnist.
 
 #tabla(
   [Optimizadores en MNIST tras 5 épocas (`results/exp_optimizadores_mnist.json`).],
@@ -63,98 +60,97 @@ MLP 784–256–128–10 con ReLU, lote 128, 5 épocas y la misma semilla para t
   [Nesterov (η = 0.01, β = 0.9)], [96.16 %], [96.89 %], [29.8],
   [AdaGrad (η = 0.01)], [97.30 %], [97.69 %], [33.1],
   [RMSProp (η = 10⁻³)], [97.42 %], [97.66 %], [38.1],
-  [Adam (η = 10⁻³)], [97.66 %], [*97.73 %*], [37.0],
-  [*Adam + L2 (λ = 10⁻²)*], [94.14 %], [*94.73 %*], [*7.8*],
-  [*AdamW (λ = 10⁻²)*], [97.58 %], [*97.69 %*], [36.4],
-)
+  [Adam (η = 10⁻³)], [97.66 %], [97.73 %], [37.0],
+  [Adam con L2 (λ = 10⁻²)], [94.14 %], [*94.73 %*], [*7.8*],
+  [AdamW (λ = 10⁻²)], [97.58 %], [*97.69 %*], [36.4],
+) <tab:optmnist>
 
-#fig("exp_optimizadores_mnist.png", [Exactitud de validación por época de cada optimizador en MNIST.], width: 85%)
+#fig("exp_optimizadores_mnist.png", [Pérdida de entrenamiento (media móvil) y exactitud de validación de cada optimizador en MNIST.], width: 85%) <fig:optmnist>
 
-*Interpretación.* Los adaptativos superan a SGD y Momentum en ≈ 1 punto en 5 épocas. Con el mismo λ = 10⁻², *Adam + L2 pierde 3 puntos (94.73 %) y AdamW no pierde nada (97.69 %)*. La norma de los pesos es coherente con el mecanismo descrito arriba: L2 acoplada los aplasta hasta 7.8, mientras que AdamW los deja en 36.4, cerca de Adam sin regularizar. La explicación (al pasar por la normalización de Adam, el término λθ pesa tanto como el gradiente de los datos) se deduce de la Ec. 18; el experimento mide el efecto, no el mecanismo. En la práctica, λ no es transferible entre Adam + L2 y AdamW.
+Los métodos adaptativos superan a SGD y Momentum en alrededor de un punto tras cinco épocas. El resultado más llamativo, sin embargo, es el de la regularización, pues con el mismo λ = 10⁻² Adam con L2 acoplada pierde tres puntos (94.73 %), mientras que AdamW no pierde ninguno (97.69 %). La norma final de los pesos es coherente con el mecanismo descrito antes, ya que L2 los reduce hasta 7.8 y AdamW los deja en 36.4, cerca del valor de Adam sin regularizar. Conviene precisar que el experimento mide el efecto y no el mecanismo, el cual se deduce de la Ec. 18; aun así, la consecuencia práctica es clara, puesto que un valor de λ ajustado para una variante no puede trasladarse a la otra.
 
-== Planificadores de la tasa y recorte del gradiente
+== Planificadores y recorte del gradiente
+
+Los tres planificadores implementados se definen en la @tab:planificadores. El calentamiento evita dar pasos grandes mientras m y v todavía son estimaciones ruidosas, y el coseno reduce η suavemente hasta cero, lo que elimina la oscilación final observada en RMSProp. Los modelos de lenguaje de este trabajo usan AdamW (λ = 10⁻²) con calentamiento durante 50 pasos seguido de un coseno hasta el paso 600.
 
 #tabla(
   [Planificadores de la tasa de aprendizaje.],
   columns: (auto, 1fr),
-  [*Planificador*], [*η en el paso t*],
+  [*Planificador*], [*Tasa en el paso t*],
   [`StepLR`], [$eta_0 gamma^(floor(t \/ s))$],
   [`CosineAnnealingLR`], [$eta_"min" + 1/2 (eta_0 - eta_"min")(1 + cos(pi t \/ T))$],
-  [`WarmupCosine`], [lineal $eta_0 (t + 1) \/ T_w$ en los primeros $T_w$ pasos; luego coseno hasta T],
-)
+  [`WarmupCosine`], [$eta_0 (t + 1) \/ T_w$ durante los primeros $T_w$ pasos y, a continuación, coseno hasta T],
+) <tab:planificadores>
 
-El calentamiento evita pasos grandes mientras m y v de Adam todavía son estimaciones ruidosas. El coseno reduce η suavemente hasta 0, lo que elimina la oscilación final (ver RMSProp arriba). Los modelos de lenguaje usan AdamW (λ = 10⁻²) con `WarmupCosine` (T_w = 50, T = 600).
+El recorte del gradiente se aplica sobre la norma global, $g <- g dot min(1, c \/ norm(g))$, calculada sobre todos los parámetros a la vez para conservar la dirección del gradiente. Si la norma resulta infinita o indefinida, el framework lanza un error en lugar de propagar valores NaN.
 
-*Recorte por norma global* (`clip_grad_norm`): $g <- g dot min(1, c \/ norm(g))$, con la norma calculada sobre _todos_ los parámetros a la vez para conservar la dirección del gradiente. Si la norma no es finita, se lanza un error en lugar de propagar NaN.
+== Atención multi-cabeza (Ec. 28 y 29) <sec:atencion>
 
-== Atención multi-cabeza (Ec. 28–29) <sec:atencion>
-
+La atención escalada calcula
 $ S = (Q K^T) / sqrt(d_k) + M, quad A = "softmax"_"filas"(S), quad O = A V, $
-con $d_k = d_"model" \/ h$ por cabeza @vaswani2017attention.
+con $d_k = d_"model" \/ h$ por cabeza @vaswani2017attention. El factor $1 \/ sqrt(d_k)$ se justifica porque, si las componentes de q y k tienen varianza unitaria, el producto qᵀk suma d_k términos y su varianza es d_k; sin la escala, los logits crecerían con $sqrt(d_k)$, la softmax se saturaría hasta volverse casi una función indicadora y su Jacobiano tendería a cero, con lo que el gradiente se desvanecería. La máscara causal M vale −∞ por encima de la diagonal, de modo que cada posición atiende solo a las anteriores, y dos pruebas lo confirman, verificando que cada fila de A suma 1 y que modificar posiciones futuras no altera las salidas pasadas.
 
-- *Escala 1/√d_k.* Si q y k tienen componentes de varianza 1, qᵀk es una suma de d_k términos y tiene varianza d_k. Sin escalar, los logits crecen con √d_k, la softmax se satura (casi _one-hot_) y su Jacobiano A(δ − A) tiende a 0: el gradiente se desvanece.
-- *Máscara causal.* M vale −∞ sobre la diagonal (`np.triu(..., k=1)`), y exp(−∞) = 0: la posición i solo atiende a las posiciones j ≤ i. Lo verifican `test_attention_rows_sum_to_one_and_causal_mask` y `test_causal_attention_independence` (cambiar el futuro no altera las salidas pasadas).
-- *Backward (VJP).* $d V = A^T d O$, $d A = d O thin V^T$, $d S = A dot.o (d A - "rowsum"(d A dot.o A))$, $d Q = d S thin K \/ sqrt(d_k)$, $d K = d S^T Q \/ sqrt(d_k)$. Como X alimenta a Q, K y V, sus tres contribuciones se suman (fan-out, Ec. 5).
-- *∂L/∂b_K ≡ 0.* b_K suma $q_i^T b_K$ a _toda la fila i_ de S, y la softmax es invariante a sumar una constante por fila. Por eso el sesgo de K no cambia la pérdida y su gradiente es exactamente 0. En la tabla H2, `Wk.b` sale _inconcluso_: el error relativo de la Ec. 14 dividiría ruido de redondeo entre el piso 10⁻⁸. Un test aparte comprueba |g| < 10⁻¹². No es un error del backward (bitácora, caso 2).
+La propagación hacia atrás sigue la regla del producto vector–Jacobiano, con $d V = A^T d O$, $d A = d O thin V^T$, $d S = A dot.o (d A - "rowsum"(d A dot.o A))$, $d Q = d S thin K \/ sqrt(d_k)$ y $d K = d S^T Q \/ sqrt(d_k)$. Como la entrada alimenta a las tres proyecciones Q, K y V, sus contribuciones se suman, lo que constituye otro caso del fan-out de la Ec. 5.
 
-Todos los módulos de atención pasan el _gradient checking_: `MultiHeadAttention`, su versión causal y `TransformerBlock` pre-LN.
+La atención ofrece, además, un ejemplo instructivo de gradiente nulo por estructura. El sesgo b_K de la proyección de claves suma el término $q_i^T b_K$ a toda la fila i de S, y la softmax es invariante a sumar una constante por fila, de manera que ese sesgo no afecta a la pérdida y su gradiente es exactamente cero. Por esa razón aparece como inconcluso en la tabla de H2, y una prueba aparte comprueba que su gradiente es menor que 10⁻¹², lo cual descarta un error en la propagación hacia atrás (bitácora, caso 2). Todos los módulos de atención, tanto la versión estándar como la causal y el bloque Transformer, aprueban la verificación.
 
 == Bloque Transformer pre-LN (Sec. 3.7.4)
 
+El bloque Transformer aplica dos subcapas con normalización previa y conexión residual,
 $ bold(x) <- bold(x) + "MHA"("LN"(bold(x))), quad bold(x) <- bold(x) + "FFN"("LN"(bold(x))), $
-con FFN = Linear(d, 4d) → GELU → Linear(4d, d).
-
-En el código, `TransformerBlock` combina `Residual` (`nn/container.py`) con `_PreLN`, que aplica `LayerNorm` antes de cada subcapa. El atajo residual da $partial L \/ partial bold(x) = bold(g) + J_F^T bold(g)$ (Ec. 30): la identidad deja pasar el gradiente sin atenuar por toda la pila @he2016deep. Con la normalización _antes_ de la subcapa, ese camino directo queda limpio, sin normalización encima, lo que estabiliza el entrenamiento sin calentamientos largos. LayerNorm normaliza por ejemplo y por posición, no depende del lote y se comporta igual en entrenamiento y en evaluación. El modelo de lenguaje añade codificación posicional sinusoidal (sin parámetros) y un LayerNorm final.
+donde la red de alimentación directa está formada por una capa densa de d a 4d, una GELU y otra capa densa de 4d a d. En el código, `TransformerBlock` combina la clase `Residual` con una envoltura que aplica `LayerNorm` antes de cada subcapa. El atajo residual aporta el término identidad en $partial L \/ partial bold(x) = bold(g) + J_F^T bold(g)$ (Ec. 30), que deja pasar el gradiente sin atenuación a través de toda la pila @he2016deep, y al situar la normalización antes de la subcapa ese camino directo no queda afectado por ella, lo que estabiliza el entrenamiento sin necesidad de calentamientos largos. A diferencia de BatchNorm, LayerNorm normaliza cada ejemplo y cada posición por separado, de modo que no depende del lote y se comporta igual en entrenamiento y en evaluación. El modelo de lenguaje completa la arquitectura con una codificación posicional sinusoidal, sin parámetros, y una normalización final.
 
 == Modelos de lenguaje por carácter en _tiny Shakespeare_
 
-Corpus: _tiny Shakespeare_ (1,115,394 caracteres y un vocabulario de 65, contados en el archivo descargado), con 90 % para entrenamiento y 10 % para validación. Configuración común (`config` de cada JSON): d = 128, 2 capas, secuencia de 64, lote de 32, *600 iteraciones*, AdamW (η = 3·10⁻³, λ = 10⁻²) con calentamiento y coseno, y recorte c = 1. El Transformer usa 4 cabezas.
+Los tres modelos recurrentes y de atención se compararon en la predicción del siguiente carácter de _tiny Shakespeare_, un texto de 1,115,394 caracteres con un vocabulario de 65 símbolos, del que se reservó el 10 % para validación. Todos compartieron la configuración, con dimensión 128, dos capas, secuencias de 64 caracteres, lotes de 32, 600 iteraciones, AdamW (η = 3·10⁻³, λ = 10⁻²) con calentamiento y coseno, y recorte con c = 1; el Transformer usó, además, cuatro cabezas. La @tab:char resume los resultados y la @tab:charevol, su evolución.
 
 #tabla(
   [Modelos de lenguaje por carácter en _tiny Shakespeare_ (`results/exp_char_*.json`).],
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
-  [*Modelo*], [*Parámetros*#footnote[Calculados a partir de la arquitectura; no figuran en los JSON.]], [*Pérdida val. final (nats)*], [*bits/carácter*],
+  [*Modelo*], [*Parámetros*#footnote[Calculados a partir de la arquitectura, ya que no figuran en los archivos JSON.]], [*Pérdida de validación (nats)*], [*Bits por carácter*],
   [RNN], [82,497], [*1.952*], [2.82],
   [LSTM], [279,873], [2.112], [3.05],
   [Transformer], [413,505], [1.967], [2.84],
   [RNN sin recorte], [82,497], [1.965], [2.83],
-)
+) <tab:char>
 
 #tabla(
-  [Pérdida de validación cada 100 iteraciones (`val_loss` de cada JSON).],
+  [Pérdida de validación cada 100 iteraciones.],
   columns: 7,
   align: (left, right, right, right, right, right, right),
   [*Modelo*], [*100*], [*200*], [*300*], [*400*], [*500*], [*600*],
   [RNN], [2.31], [2.12], [2.00], [1.96], [1.96], [1.95],
   [LSTM], [2.74], [2.31], [2.20], [2.13], [2.11], [2.11],
   [Transformer], [2.56], [2.30], [2.12], [2.00], [1.97], [1.97],
+) <tab:charevol>
+
+#figure(
+  grid(
+    columns: 3,
+    gutter: 6pt,
+    image("/results/figures/exp_char_rnn.png"),
+    image("/results/figures/exp_char_lstm.png"),
+    image("/results/figures/exp_char_transformer.png"),
+  ),
+  caption: [Entropía cruzada y norma del gradiente durante el entrenamiento de la RNN, la LSTM y el Transformer (de izquierda a derecha).],
 )
 
-#grid(
-  columns: 3,
-  gutter: 6pt,
-  figure(image("/results/figures/exp_char_rnn.png"), caption: [RNN.]),
-  figure(image("/results/figures/exp_char_lstm.png"), caption: [LSTM.]),
-  figure(image("/results/figures/exp_char_transformer.png"), caption: [Transformer.]),
-)
-
-*Interpretación.*
-- Con este presupuesto corto (600 × 32 × 64 ≈ 1.2 millones de caracteres vistos, del orden de una pasada por el corpus de entrenamiento), *la RNN y el Transformer empatan* (1.952 y 1.967). La diferencia de 0.016 nats es menor que el ruido de la estimación: la validación usa solo 5 lotes, unos 10 mil caracteres.
-- *La LSTM termina peor (2.112) y es la que más lento arranca* (2.74 a las 100 iteraciones). Tiene 3.4 veces los parámetros de la RNN y 4 compuertas por aprender. Con 600 pasos y η decayendo por el coseno, no llega a aprovechar su memoria de largo plazo. Esto *no* contradice la teoría: la ventaja de la LSTM (Ec. 27 y @sec:rnn) aparece con dependencias largas y entrenamientos largos, no en una pasada. La LSTM pasa el _gradient checking_, así que no es un error de implementación.
-- El Transformer sigue bajando de forma sostenida hasta el final. Es el candidato a mejorar más con más iteraciones, pero no lo afirmamos sin esa corrida.
+Con este presupuesto, que equivale a unos 1.2 millones de caracteres procesados (600 × 32 × 64), es decir, aproximadamente una pasada por el texto de entrenamiento, la red recurrente simple y el Transformer empatan, con 1.952 y 1.967 nats. La diferencia de 0.016 nats es menor que el ruido de la estimación, porque la validación usa solo cinco lotes, unos diez mil caracteres. La LSTM, en cambio, termina peor (2.112) y es también la que más tarda en arrancar, con 2.74 nats a las 100 iteraciones. Con 3.4 veces los parámetros de la red simple y cuatro compuertas por aprender, 600 pasos con una tasa decreciente no le alcanzan para aprovechar su memoria de largo plazo. Este resultado no contradice la teoría, puesto que la ventaja de la LSTM, que la @sec:rnn muestra en el flujo del gradiente, aparece con dependencias largas y entrenamientos prolongados, y además la LSTM aprueba la verificación numérica, lo que descarta un error de implementación. El Transformer, por su parte, sigue bajando de forma sostenida hasta el final y es el candidato a mejorar más con un entrenamiento más largo, aunque no lo afirmamos sin haber realizado esa corrida.
 
 === Recorte del gradiente (Ec. 26) <sec:recorte>
 
+Para evaluar el recorte se repitió el entrenamiento de la red recurrente simple sin él, con los resultados de la @tab:recorte y la @fig:recorte.
+
 #tabla(
-  [RNN con y sin recorte del gradiente (`results/exp_char_rnn_recorte.json`).],
+  [Red recurrente simple con y sin recorte del gradiente (`results/exp_char_rnn_recorte.json`).],
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
-  [], [*Pérdida val. final*], [*‖g‖ máximo*], [*Iteraciones con ‖g‖ > 1*],
-  [RNN con recorte (c = 1)], [1.952], [3.03], [17],
-  [RNN sin recorte], [1.965], [2.70], [19],
-)
+  [], [*Pérdida de validación*], [*‖g‖ máximo*], [*Iteraciones con ‖g‖ > 1*],
+  [Con recorte (c = 1)], [1.952], [3.03], [17],
+  [Sin recorte], [1.965], [2.70], [19],
+) <tab:recorte>
 
-#fig("exp_char_rnn_recorte.png", [Pérdida y norma del gradiente de la RNN con y sin recorte en _tiny Shakespeare_.], width: 85%)
+#fig("exp_char_rnn_recorte.png", [Entropía cruzada y norma global del gradiente de la red recurrente simple con y sin recorte en _tiny Shakespeare_.], width: 85%) <fig:recorte>
 
-El recorte *sí actuó* (en 17 iteraciones, al inicio, durante el calentamiento), pero *el gradiente no explotó*: la norma máxima fue ≈ 3 y las dos curvas casi coinciden. La razón es que AdamW normaliza cada paso entre $sqrt(hat(v))$ y el calentamiento mantiene η pequeño al inicio, de modo que el tamaño del paso ya está acotado. La Ec. 26 dice cuándo el producto de Jacobianos _puede_ explotar (‖W_hh‖ > 1, como en @sec:rnn), no que explote siempre; con Adam y calentamiento no ocurrió en estas corridas.
+El recorte llegó a actuar en 17 iteraciones, todas al comienzo, durante el calentamiento; sin embargo, el gradiente no explotó, ya que su norma máxima fue de aproximadamente 3, y las dos curvas casi coinciden. Esto se explica porque AdamW normaliza cada paso entre $sqrt(hat(v))$ y el calentamiento mantiene η pequeño al inicio, de modo que el tamaño del paso ya está acotado. En suma, la Ec. 26 indica cuándo el producto de Jacobianos puede explotar, como ocurre con ‖W_hh‖ > 1 en la @sec:rnn, pero no que explote siempre, y con Adam y calentamiento ese fenómeno no se presentó en estas corridas.

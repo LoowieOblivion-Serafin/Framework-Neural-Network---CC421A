@@ -6,7 +6,7 @@
 
 = Verificación numérica de los módulos (hito H2) <anexo-a>
 
-La tabla se construye al compilar a partir de `results/gradcheck.md`, que genera `experiments/reporte_gradcheck.py` con `manual_seed(1234)`, en float64 y con h = 10⁻⁵ (Ec. 14). Así, el informe no contiene ninguna cifra de H2 copiada a mano. Cada fila es un módulo, una pérdida o una red completa; «Tensores» cuenta los tensores verificados (parámetros y entrada), 83 en total.
+La tabla de este anexo se construye al compilar el documento a partir de `results/gradcheck.md`, archivo que genera el script `reporte_gradcheck.py` en float64, con h = 10⁻⁵ y semilla fija (Ec. 14), de modo que el informe no contiene ninguna cifra de H2 copiada a mano. Cada fila corresponde a un módulo, una pérdida o una red completa, y la columna de tensores cuenta los parámetros y entradas verificados, 83 en total.
 
 #{
   // Filas de la tabla Markdown generada: se omiten la cabecera y el separador.
@@ -19,24 +19,24 @@ La tabla se construye al compilar a partir de `results/gradcheck.md`, que genera
     (c.at(0), c.at(1), c.at(2), estado, c.at(4), c.at(5), c.at(6), nota)
   })
   tabla(
-    [Hito H2: _gradient checking_ de cada módulo (float64, h = 10⁻⁵, Ec. 14), leído de `results/gradcheck.md`.],
+    [Hito H2. Verificación numérica de cada módulo en float64 con h = 10⁻⁵ (Ec. 14), leída de `results/gradcheck.md`.],
     columns: (auto, auto, auto, auto, auto, auto, auto, 1fr),
     align: (left, left, right, center, right, right, right, left),
     size: 8pt,
-    [*Módulo*], [*Derivación*], [*Tens.*], [*Estado*], [*Margen máx*], [*Máx r (Ec. 14 pura)*], [*Máx |g − ĝ|*], [*Nota*],
+    [*Módulo*], [*Derivación*], [*Tens.*], [*Estado*], [*Margen máx.*], [*Máx. r (Ec. 14 pura)*], [*Máx. |g − ĝ|*], [*Nota*],
     ..filas.flatten().map(x => [#x]),
   )
 }
 
-*Cómo leer la columna «margen máx».* Para cada elemento, el margen es |g − ĝ| / (10⁻⁷·max(|g|, |ĝ|) + atol): el error observado dividido entre la tolerancia admitida, que es la relativa de la Ec. 14 más una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, con M = Σ|f(X)·G| (o |L| para las pérdidas). La columna da el máximo sobre los elementos concluyentes del módulo. *Menor que 1 aprueba*; cuanto más cerca de 1, menos holgura. La columna «máx r» es el error relativo sin ajuste: puede superar 10⁻⁷ en elementos con |g| pequeño, donde domina el redondeo.
+Para cada elemento, el margen se define como |g − ĝ| / (10⁻⁷·max(|g|, |ĝ|) + atol), es decir, como el error observado dividido entre la tolerancia admitida, que suma la tolerancia relativa de la Ec. 14 y una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, con M = Σ|f(X)·G| para los módulos y M = |L| para las pérdidas. La columna correspondiente informa el máximo sobre los elementos concluyentes de cada módulo, de modo que un valor menor que 1 indica que el módulo aprueba y, cuanto más se acerca a 1, menor es su holgura. La columna del error relativo puro, en cambio, no incluye la tolerancia de redondeo y por eso puede superar 10⁻⁷ en elementos con gradientes muy pequeños.
 
-*Tensores inconclusos.* Los tres son el sesgo de W_K de la atención (`Wk.b`), cuyo gradiente es exactamente 0 porque la softmax es invariante a sumar una constante por fila: no hay nada que medir, y un test aparte verifica |g| < 10⁻¹² (`tests/test_gradcheck.py`). La columna «Nota» lista además los elementos sueltos bajo resolución (g = ĝ ≈ 0) de ReLU, Dropout y MaxPool2d; esos tensores quedan en PASS porque el resto de sus elementos es concluyente.
+Los tres tensores inconclusos corresponden al sesgo de la proyección de claves de la atención (`Wk.b`), cuyo gradiente es exactamente cero porque la softmax es invariante a sumar una constante por fila. Como no hay nada que medir, una prueba aparte verifica que ese gradiente es menor que 10⁻¹². La columna de notas señala, además, los elementos individuales que quedan bajo la resolución numérica en ReLU, Dropout y MaxPool2d, aunque esos tensores aprueban porque el resto de sus elementos es concluyente.
 
-*Reproducción.* `uv run python experiments/reporte_gradcheck.py` regenera la tabla, y la salida es determinista.
+La tabla puede regenerarse con `uv run python experiments/reporte_gradcheck.py`, cuya salida es determinista.
 
 = Bitácora de depuración (resumen) <anexo-b>
 
-El registro completo está en `docs/BITACORA_DEPURACION.md`. Documenta los errores que aparecieron al pasar de la teoría al código, cómo se detectaron y cómo se corrigieron. Los casos 1–5 salieron del propio _gradient checking_ o de su uso. Los casos 6–20 los encontraron las pruebas de casos límite (`tests/test_casos_limite.py` y `tests/test_casos_limite_2.py`), porque el _gradient checking_ solo prueba que `backward` es la derivada de `forward` con entradas normales.
+El registro completo, disponible en `docs/BITACORA_DEPURACION.md`, documenta los errores que aparecieron al pasar de la teoría al código, junto con la forma en que se detectaron y se corrigieron. Los cinco primeros casos surgieron de la propia verificación numérica o de su uso, mientras que los quince restantes los encontraron las pruebas de casos límite, dado que la verificación numérica solo comprueba que el paso hacia atrás es la derivada del paso hacia adelante con entradas normales.
 
 #tabla(
   [Los 20 casos de la bitácora de depuración.],
@@ -66,4 +66,4 @@ El registro completo está en `docs/BITACORA_DEPURACION.md`. Documenta los error
   [20], [`Residual`], [`Residual(Linear(4,1))` sumaba (3,1) a (3,4) sin error], [_Broadcasting_ en el atajo], [Formas iguales obligatorias],
 )
 
-*Lectura.* Solo el caso 1 es un error del `backward` de una capa hallado por el _gradient checking_. Los casos 2–4 y 12–14 corrigen o precisan el propio verificador; los casos 5 y 11 son errores de los tests; y los casos 6–10 y 15–20 son errores de formas, estado, modos, estabilidad numérica o datos, que el _gradient checking_ no puede ver. Las cifras de los casos 2 y 12 son de la primera versión del verificador; con la versión vigente cambian los valores (por ejemplo, r = 8.9·10⁻³ para `Wk.b`), pero no la conclusión.
+De los veinte casos, solo el primero es un error en la propagación hacia atrás de una capa detectado por la verificación numérica. Los casos 2 a 4 y 12 a 14 corrigen o precisan el propio verificador, los casos 5 y 11 son errores de las pruebas, y los restantes son errores de formas, estado, modos, estabilidad numérica o datos, que la verificación numérica no puede detectar. Cabe advertir que las cifras de los casos 2 y 12 provienen de la primera versión del verificador, y aunque con la versión vigente los valores cambian (por ejemplo, el error relativo de `Wk.b` pasa a 8.9·10⁻³), la conclusión se mantiene.

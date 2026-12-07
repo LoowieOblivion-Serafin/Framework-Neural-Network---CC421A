@@ -2,159 +2,135 @@
 
 = Diseño del framework, retropropagación y verificación <sec:diseno>
 
-Cada módulo de `dlcero` implementa `forward` guardando una caché y `backward` como el producto vector–Jacobiano (VJP) derivado a mano. No hay grafo ni cinta de operaciones. El núcleo son `Parameter` y `Module` (`dlcero/core.py`) y el contenedor `Sequential` (`dlcero/nn/container.py`).
+En `dlcero` no existe un grafo de operaciones ni una cinta que registre el cálculo, como ocurre en las bibliotecas con diferenciación automática. En su lugar, cada módulo implementa un método `forward`, que calcula la salida y guarda en una caché lo que necesitará después, y un método `backward`, que calcula el producto vector–Jacobiano derivado a mano. Sobre esa idea se construyen el núcleo, formado por las clases `Parameter` y `Module`, y el contenedor `Sequential`.
 
 == Diseño (Sec. 3.8)
 
-=== Contrato de `Module`
+=== El contrato de los módulos
+
+Todo módulo cumple un contrato sencillo, resumido en la @tab:contrato. El método `forward` guarda una sola caché, y por eso a cada llamada de `forward` le corresponde exactamente una de `backward`, en orden inverso. El método `backward`, por su parte, devuelve el gradiente respecto de la entrada y acumula, mediante una suma, el gradiente de cada parámetro. Esa acumulación implementa la regla del fan-out de la Ec. 5, según la cual una variable que alimenta a varios nodos recibe la suma de sus gradientes; como contrapartida, `fit` debe poner los gradientes a cero al inicio de cada iteración, porque de lo contrario se sumarían los de varios lotes sin que se produjera ningún error visible.
 
 #tabla(
-  [Contrato de `Module`.],
-  columns: (1.3fr, auto, 1.3fr),
-  [*Regla*], [*Dónde*], [*Razón*],
-  [`forward(x)` guarda *una* caché; un `backward` por `forward`, en orden inverso], [`core.py:8-10`], [el backward necesita A⁽ˡ⁻¹⁾, Z⁽ˡ⁾ o las máscaras del forward],
-  [`backward(grad)` devuelve dL/dx y *acumula* con `+=` en `Parameter.grad`], [`core.py:5-6`, `nn/linear.py:35-37`], [fan-out (Ec. 5): los gradientes de una variable con varios hijos se suman],
-  [Fila = ejemplo; el eje 0 es el lote], [`core.py:3`], [Z = A Wᵀ + b, con W de forma (n_out, n_in)],
-  [Pesos compartidos: dos instancias con el mismo `Parameter`], [`core.py:9-10`], [un segundo `forward` de la misma instancia sobrescribiría la caché],
-)
+  [Reglas del contrato de `Module`.],
+  columns: (1.2fr, 1.4fr),
+  [*Regla*], [*Motivo*],
+  [`forward(x)` guarda una caché y a cada `forward` le corresponde un `backward`, en orden inverso], [la propagación hacia atrás necesita las activaciones, preactivaciones o máscaras del paso hacia adelante],
+  [`backward(grad)` devuelve dL/dx y acumula en `Parameter.grad`], [fan-out (Ec. 5), pues los gradientes de una variable con varios hijos se suman],
+  [cada fila es un ejemplo y el eje 0 es el lote], [la capa densa calcula Z = A Wᵀ + b, con W de forma (n_out, n_in)],
+  [los pesos compartidos se modelan con dos instancias que comparten un `Parameter`], [un segundo `forward` sobre la misma instancia sobrescribiría la caché],
+) <tab:contrato>
 
-Como el gradiente se acumula, `fit` lo pone a cero al inicio de cada iteración (`dlcero/train.py:192`). Olvidarlo no da error: solo suma gradientes de varios lotes.
+Los submódulos y parámetros se descubren por introspección de los atributos de cada objeto, sin un registro explícito, de modo que `parameters()`, `train()`, `eval()`, `zero_grad()` y `state_dict()` comparten el mismo recorrido. La consecuencia práctica es que una capa guardada dentro de un diccionario queda invisible para todos ellos. El estado que no se entrena, como la media y la varianza acumuladas de BatchNorm, se declara aparte, de manera que el guardado, la carga y la verificación numérica lo tratan correctamente. Asimismo, los sesgos, las incrustaciones y los parámetros γ y β de la normalización se marcan como exentos de decaimiento, y tanto las penalizaciones L1 y L2 como el decaimiento de los optimizadores respetan esa marca. Por último, el tipo numérico y la semilla son globales, lo que permite entrenar en float32, verificar en float64 y reproducir con un único generador la inicialización, las máscaras de _dropout_ y el barajado de los datos.
 
-=== Descubrimiento, estado no entrenable y precisión
+=== Las pérdidas
 
-- *Sin registro explícito.* `_children` y `_own_parameters` recorren `self.__dict__` y toman los atributos `Module`, `Parameter` y las listas o tuplas de módulos (`dlcero/core.py:91-103`). `parameters()` deduplica por `id`, y `train()`, `eval()`, `zero_grad()` y `state_dict()` usan el mismo recorrido. La contrapartida es que una capa guardada en un `dict` queda invisible para todos ellos.
-- *Buffers.* El estado no entrenable se declara con la tupla de clase `_buffers` (por ejemplo, `running_mean` y `running_var` de BatchNorm). `state_dict`, `load_state_dict` y el _gradient checking_ los respetan.
-- *`Parameter(decay=False)`* excluye del decaimiento a los sesgos, a `Embedding` y a γ/β de la normalización. Lo consultan las penalizaciones L1/L2 y el _weight decay_ acoplado.
-- *Precisión y azar globales.* `set_default_dtype` fija el tipo de todo `Parameter` nuevo: float32 para entrenar y float64 para el _gradient checking_. Un único generador (`manual_seed`, `rng`) alimenta la inicialización, el `Dropout` y el barajado del `DataLoader`.
-
-=== Las pérdidas no son `Module`
-
-Una pérdida es la raíz del grafo y no recibe gradiente desde arriba: `forward(logits, y)` devuelve un escalar y `backward()`, sin argumentos, devuelve dL/dlogits (`dlcero/losses.py:25-54`). `fit` los une con `model.backward(loss_fn.backward())`. El factor 1/m de la media entra *una sola vez*, en la pérdida, y por eso `Linear.backward` no divide entre m. Predicción y objetivo deben tener la misma forma, sin _broadcasting_ silencioso (bitácora, caso 6).
+Las pérdidas no son módulos, porque constituyen la raíz del grafo y no reciben gradiente desde arriba. Su método `forward(logits, y)` devuelve un escalar, y su método `backward()`, que no recibe argumentos, devuelve el gradiente respecto de los logits, de modo que `fit` las conecta con el modelo mediante `model.backward(loss_fn.backward())`. El factor 1/m del promedio sobre el lote se aplica una sola vez, en la pérdida, y por esa razón la capa densa no divide entre m. Además, la predicción y el objetivo deben tener exactamente la misma forma, pues el _broadcasting_ silencioso producía gradientes erróneos sin ningún aviso (bitácora, caso 6).
 
 == Retropropagación como producto vector–Jacobiano (Ec. 5)
 
-Para $bold(y) = f(bold(x))$, el paso hacia atrás es $nabla_bold(x) cal(L) = J_f^T nabla_bold(y) cal(L)$, que se calcula sin formar $J_f$: cada módulo implementa solo esa multiplicación con lo que guardó su caché.
+Para una función $bold(y) = f(bold(x))$, el paso hacia atrás calcula $nabla_bold(x) cal(L) = J_f^T nabla_bold(y) cal(L)$ sin formar nunca el Jacobiano $J_f$, ya que cada módulo implementa únicamente esa multiplicación a partir de su caché. El contenedor `Sequential` recorre las capas en orden inverso, lo que corresponde al registro lineal del modo inverso descrito en la Sec. 3.8, mientras que `Residual` implementa $bold(y) = bold(x) + F(bold(x))$ con $nabla_bold(x) cal(L) = bold(g) + J_F^T bold(g)$ (Ec. 30). El atajo residual es, en el fondo, un fan-out de la entrada hacia dos caminos, y por eso sus gradientes se suman.
 
-*`Sequential` y `Residual`.* `Sequential.backward` recorre las capas en orden inverso (`dlcero/nn/container.py:17-20`): es el «registro lineal del modo inverso» de la Sec. 3.8. `Residual` implementa $bold(y) = bold(x) + F(bold(x))$ con $nabla_bold(x) cal(L) = bold(g) + J_F^T bold(g)$ (Ec. 30): `return g + self.fn.backward(g)`. El atajo es un fan-out de x hacia dos caminos, y por eso se suman. Exige que F(x) y x tengan igual forma (bitácora, caso 20).
+=== Capa densa (Ec. 12 y 13, Tabla 4)
 
-=== Capa densa (Ec. 12–13, Tabla 4)
-
-Con fila = ejemplo y Δ = ∂L/∂Z de forma (m, n_out):
+Con la convención de una fila por ejemplo y $Delta = partial L \/ partial Z$ de forma (m, n_out), los gradientes de la capa densa son los de la @tab:densa. El sesgo se repite sobre todas las filas en el paso hacia adelante, de modo que su gradiente es la suma de Δ sobre el eje del lote. El otro factor de la Ec. 12, $Delta^((l-1)) = (Delta^((l)) W^((l))) dot.o sigma'(Z^((l-1)))$, se reparte entre dos módulos, puesto que la capa densa devuelve ΔW y es la activación anterior la que multiplica por σ′.
 
 #tabla(
-  [Gradientes de la capa densa con la convención fila = ejemplo.],
+  [Gradientes de la capa densa con la convención de una fila por ejemplo.],
   columns: 4,
-  [*Cantidad*], [*Fórmula*], [*Código* (`nn/linear.py`)], [*Forma*],
-  [∂L/∂W], [$Delta^T A$], [`dz2.T @ x2` (`:35`)], [(n_out, n_in)],
-  [∂L/∂b], [$Delta^T bold(1)$], [`dz2.sum(axis=0)` (`:37`)], [(n_out,)],
-  [∂L/∂A_prev], [$Delta W$], [`dz @ self.W.data` (`:38`)], [(m, n_in)],
-)
-
-El sesgo se repite sobre las filas en el forward, así que su gradiente es la suma sobre el eje del lote. `Linear` acepta entradas (…, n_in) y trata las dimensiones previas como lote, lo que usa la atención. El otro factor de la Ec. 12, $Delta^((l-1)) = (Delta^((l)) W^((l))) dot.o sigma'(Z^((l-1)))$, se reparte entre módulos: `Linear` devuelve ΔW y el `backward` de la activación anterior multiplica por σ′.
+  [*Cantidad*], [*Fórmula*], [*Código*], [*Forma*],
+  [∂L/∂W], [$Delta^T A$], [`dz2.T @ x2`], [(n_out, n_in)],
+  [∂L/∂b], [$Delta^T bold(1)$], [`dz2.sum(axis=0)`], [(n_out,)],
+  [∂L/∂A], [$Delta W$], [`dz @ self.W.data`], [(m, n_in)],
+) <tab:densa>
 
 === Activaciones (Tabla 3)
 
-Su `backward` reutiliza la caché del forward. Las derivadas son las de la Tabla 3, escritas para que no se anulen por redondeo (bitácora, casos 10 y 19):
+Las derivadas de las activaciones son las de la Tabla 3, aunque se escribieron de forma que no se anulen por redondeo (bitácora, casos 10 y 19). Por ejemplo, la expresión directa 1 − tanh²(z) vale exactamente 0 en float64 para z = 20, mientras que la forma equivalente 4q/(1 + q)², con q = e^(−2|z|), da el valor correcto de 1.7·10⁻¹⁷. La @tab:activaciones recoge las formas estables que usa el código.
 
 #tabla(
   [Derivadas de las activaciones en forma numéricamente estable.],
-  columns: (auto, auto, auto, 1fr),
-  [*Activación*], [*Caché*], [*Derivada en el código*], [*Por qué no la forma directa*],
-  [Sigmoide], [$q = e^(-|z|)$], [$sigma' = q \/ (1+q)^2$], [σ(1−σ) da 0 en z = 40],
-  [tanh], [$q = e^(-2|z|)$], [$tanh' = 4q \/ (1+q)^2$], [1 − tanh² z da 0 en z = 20],
-  [ReLU], [máscara z > 0], [$bb(1)[z > 0]$], [`np.maximum` evita −∞·0 = NaN],
-  [GELU], [z, Φ(z) = ½ erfc(−z/√2)], [$Phi(z) + z phi(z)$], [1 + erf(·) cancela en la cola negativa],
-)
-
-En float64, 1 − tanh²(20) = 0.0 mientras que 4q/(1+q)² ≈ 1.7·10⁻¹⁷.
+  columns: (auto, auto, 1fr),
+  [*Activación*], [*Derivada en el código*], [*Problema que evita*],
+  [Sigmoide], [$sigma' = q \/ (1+q)^2$, con $q = e^(-|z|)$], [σ(1 − σ) da 0 en z = 40],
+  [tanh], [$tanh' = 4q \/ (1+q)^2$, con $q = e^(-2|z|)$], [1 − tanh² z da 0 en z = 20],
+  [ReLU], [$bb(1)[z > 0]$, con `np.maximum` en el paso hacia adelante], [−∞·0 = NaN],
+  [GELU], [$Phi(z) + z phi(z)$, con $Phi(z) = 1/2 "erfc"(-z \/ sqrt(2))$], [la cancelación de 1 + erf(·) en la cola negativa],
+) <tab:activaciones>
 
 === Softmax y entropía cruzada fusionadas (Prop. 1)
 
-Con $hat(bold(y)) = "softmax"(bold(z))$ y $ell = -bold(y)^T bold(z) + "LSE"(bold(z))$ (Ec. 2), la Prop. 1 da $nabla_bold(z) ell = hat(bold(y)) - bold(y)$. Con suavizado de etiquetas α se usa $tilde(bold(y)) = (1 - alpha) bold(y) + alpha \/ C$, que sigue sumando 1, y el resultado es el mismo. `CrossEntropyLoss` guarda (z, ỹ, forma) en el forward y devuelve `(softmax(z) − ỹ)/m` en el backward: una operación O(mC), sin el Jacobiano C×C de la softmax. Se fusiona porque el gradiente es una diferencia exacta y barata, y porque la pérdida se calcula siempre desde los logits, sin evaluar log(softmax(z)), que da −∞ cuando la softmax se redondea a 0.
+Con $hat(bold(y)) = "softmax"(bold(z))$ y $ell = -bold(y)^T bold(z) + "LSE"(bold(z))$ (Ec. 2), la Prop. 1 establece que $nabla_bold(z) ell = hat(bold(y)) - bold(y)$. El resultado se mantiene con suavizado de etiquetas, ya que $tilde(bold(y)) = (1 - alpha) bold(y) + alpha \/ C$ sigue sumando 1. Por eso `CrossEntropyLoss` devuelve directamente $(hat(bold(y)) - tilde(bold(y))) \/ m$, una operación de costo O(mC) que evita el Jacobiano de C × C de la softmax. La fusión tiene, además, una ventaja numérica, porque la pérdida se calcula siempre desde los logits y nunca evalúa log(softmax(z)), que vale −∞ cuando la softmax se redondea a cero.
 
-*Centrado de logits.* La Ec. 2 evalúa LSE(z) = z_max + log Σ e^(z_k − z_max), que evita el desbordamiento de la exponencial pero no la cancelación en LSE(z) − ỹᵀz. El código resta z_max antes de todo, sin cambiar la pérdida, porque Σ ỹ = 1. Con logits [10¹⁶, 10¹⁶], la versión sin centrar daba 0 en lugar de ln 2: LSE(z) = 10¹⁶ + ln 2 se redondea a 10¹⁶ (el espaciado de float64 allí es 2) y la resta se anula (bitácora, caso 7). Con el centrado, la pérdida es 0.6931 = ln 2.
+La Ec. 2 evalúa el LSE en su forma estable, restando el máximo dentro de la exponencial, pero eso no impide la cancelación en la diferencia LSE(z) − ỹᵀz. Por ese motivo el código centra los logits antes de cualquier cálculo, lo que no altera la pérdida porque Σỹ = 1. La necesidad de este paso se descubrió con logits iguales a [10¹⁶, 10¹⁶], para los cuales la versión sin centrar devolvía 0 en lugar de ln 2, dado que el espaciado de float64 en 10¹⁶ es 2 y la suma 10¹⁶ + ln 2 se redondea a 10¹⁶ (bitácora, caso 7). Con el centrado, la pérdida vale 0.6931, es decir, ln 2.
 
-=== El bucle de entrenamiento es el Algoritmo 1
+=== El bucle de entrenamiento
+
+La función `fit` sigue paso a paso el Algoritmo 1 del avance, como muestra la @tab:alg1. Dos detalles merecen mención. Por un lado, `evaluate` restaura el modo en que se encontraba el modelo antes de evaluarlo (bitácora, caso 16); por otro, cuando los logits tienen forma (m, T, C), divide entre el número de etiquetas y no entre m (caso 15).
 
 #tabla(
-  [Correspondencia entre el Algoritmo 1 del avance y `fit` (`dlcero/train.py`).],
+  [Correspondencia entre el Algoritmo 1 del avance y la función `fit`.],
   columns: (auto, 1fr),
-  [*Algoritmo 1*], [*`fit`*],
-  [l. 3: barajar y partir en mini-lotes], [`for xb, yb in train_loader`; `DataLoader` baraja con el RNG global],
-  [l. 5–7: forward con caché], [`logits = model.forward(xb)`],
-  [l. 8: pérdida + λΩ], [`loss_fn.forward`; `loss += l2_penalty(...) + l1_penalty(...)`],
-  [l. 9–12: backward, más λ∇Ω], [`model.backward(loss_fn.backward())`; las penalizaciones suman λ∇Ω a `p.grad`],
-  [l. 13: recorte si ‖g‖ > c], [`clip_grad_norm`],
-  [l. 14: `step()`, `zero_grad()`], [`optimizer.step()`; `zero_grad()` al inicio de la iteración],
-  [l. 15: validación, planificador, parada temprana], [`evaluate`, `scheduler.step()`, `EarlyStopping`],
-)
+  [*Algoritmo 1*], [*Implementación en `fit`*],
+  [l. 3, barajar y partir en mini-lotes], [el `DataLoader` baraja con el generador global],
+  [l. 5 a 7, paso hacia adelante con caché], [`logits = model.forward(xb)`],
+  [l. 8, pérdida más λΩ], [`loss_fn.forward` más las penalizaciones L1 y L2],
+  [l. 9 a 12, paso hacia atrás más λ∇Ω], [`model.backward(loss_fn.backward())`, y las penalizaciones suman λ∇Ω a cada gradiente],
+  [l. 13, recorte si ‖g‖ > c], [`clip_grad_norm`],
+  [l. 14, `step()` y `zero_grad()`], [`optimizer.step()`, con `zero_grad()` al inicio de la iteración],
+  [l. 15, validación, planificador y parada temprana], [`evaluate`, `scheduler.step()` y `EarlyStopping`],
+) <tab:alg1>
 
-`evaluate` restaura el modo original del modelo (bitácora, caso 16) y, con logits (m, T, C), divide entre el número de etiquetas y no entre m (caso 15).
+== Verificación numérica del gradiente (Ec. 14)
 
-== Verificación: _gradient checking_ (Ec. 14)
-
-Un `backward` escrito a mano puede estar mal y aun así entrenar. `dlcero/utils/gradcheck.py` compara cada gradiente analítico g con una aproximación numérica ĝ.
+Una propagación hacia atrás escrita a mano puede estar equivocada y, aun así, permitir que la red entrene, por lo que su corrección debe medirse. Para ello, `dlcero/utils/gradcheck.py` compara cada gradiente analítico g con una aproximación numérica ĝ.
 
 === Procedimiento
 
-- *Pérdida de prueba.* Para un módulo aislado, $L = sum f(X) dot.o G$ con G aleatorio y fijo: ∂L/∂f = G, y `backward(G)` debe devolver el VJP exacto (`gradcheck_module`). Existen también `gradcheck_loss` y `gradcheck_model`, de extremo a extremo. Se revisan hasta 200 elementos por tensor (50 en modelos), o todos si hay menos, y también la entrada.
-- *Diferencias centradas* con h = 10⁻⁵: $hat(g)_j = [L(theta + h bold(e)_j) - L(theta - h bold(e)_j)] \/ ((theta_j + h) - (theta_j - h))$. Por Taylor, los términos pares se cancelan y el error de truncamiento es O(h²), no O(h). El denominador es el paso efectivamente representado, no 2h.
-- *float64.* El redondeo de la diferencia es ≈ 2εM/h, con ε = 2.2·10⁻¹⁶ en float64 y 1.2·10⁻⁷ en float32: en float32 el ruido supera por varios órdenes el umbral de 10⁻⁷ (con parámetros float32 se medía r ≈ 1.4·10⁻³; bitácora, caso 14). El verificador exige float64 y lanza `TypeError` ante otro tipo.
-- *Aleatoriedad congelada.* El contexto `_Frozen` fija las máscaras de `Dropout`, restaura los buffers de BatchNorm antes de cada evaluación de L y restaura los parámetros al terminar.
+Para verificar un módulo aislado se define la pérdida de prueba $L = sum f(X) dot.o G$, con G aleatorio y fijo, de modo que ∂L/∂f = G y la llamada `backward(G)` debe devolver exactamente el producto vector–Jacobiano. Se revisan hasta 200 elementos por tensor, o todos si hay menos, incluida la entrada, y existen variantes del mismo procedimiento para las pérdidas y para modelos completos.
 
-=== Tres estados: correcto, falla, inconcluso
+La aproximación numérica usa diferencias centradas con h = 10⁻⁵,
+$ hat(g)_j = (L(theta + h bold(e)_j) - L(theta - h bold(e)_j)) / ((theta_j + h) - (theta_j - h)), $
+cuyo error de truncamiento es de orden h², ya que los términos pares del desarrollo de Taylor se cancelan. El denominador es el paso efectivamente representado en coma flotante y no 2h, lo que evita un error sistemático cuando θⱼ es grande. Todo el cálculo se hace en float64, porque el error de redondeo de la diferencia es del orden de 2εM/h, y con el ε de float32 (1.2·10⁻⁷) ese ruido supera en varios órdenes al umbral de 10⁻⁷; de hecho, con parámetros en float32 se medían errores relativos de 1.4·10⁻³ (bitácora, caso 14). Por la misma razón, el verificador rechaza cualquier otro tipo numérico y, durante la verificación, congela las máscaras de _dropout_ y restaura el estado de BatchNorm antes de cada evaluación de L.
 
-La Ec. 14 pura, r = |g − ĝ| / max(|g|, |ĝ|, 10⁻⁸), divide ruido de redondeo entre un piso muy pequeño cuando g es diminuto. El código suma a la tolerancia relativa 10⁻⁷ una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, con M = Σ|f(X)·G| para un módulo y M = |L| para una pérdida escalar. Cada elemento se clasifica así:
+=== Tres estados de resultado
+
+La Ec. 14 del avance mide el error relativo r = |g − ĝ| / max(|g|, |ĝ|, 10⁻⁸). Cuando el gradiente es diminuto, sin embargo, esa expresión divide ruido de redondeo entre un piso muy pequeño y puede señalar como fallo un gradiente correcto. Por esa razón, el verificador suma a la tolerancia relativa de 10⁻⁷ una tolerancia absoluta de redondeo, atol = 2ε·max(M, 1)/h, donde M = Σ|f(X)·G| para un módulo y M = |L| para una pérdida, y clasifica cada elemento en uno de los tres estados de la @tab:estados. Un tensor falla si alguno de sus elementos falla, es inconcluso si ninguno es concluyente y aprueba en los demás casos. La tabla de H2 añade, además, el margen, definido como el cociente entre el error observado y la tolerancia admitida; un margen menor que 1 significa que el módulo aprueba, y su valor indica cuánta holgura le queda.
 
 #tabla(
-  [Clasificación de cada elemento en el _gradient checking_.],
+  [Clasificación de cada elemento en la verificación numérica.],
   columns: (auto, 1.2fr, 1fr),
-  [*Estado*], [*Condición*], [*Significado*],
-  [INCONCLUSIVE], [max(|g|, |ĝ|) < atol, o θⱼ + h = θⱼ − h], [el gradiente está bajo la resolución numérica],
-  [FAIL], [|g − ĝ| > 10⁻⁷·max(|g|, |ĝ|) + atol], [el backward no coincide con la derivada del forward],
-  [correcto], [en otro caso], [coincide dentro de la resolución],
-)
+  [*Estado*], [*Condición*], [*Interpretación*],
+  [Inconcluso], [max(|g|, |ĝ|) < atol, o bien θⱼ + h = θⱼ − h], [el gradiente está por debajo de la resolución numérica],
+  [Falla], [|g − ĝ| > 10⁻⁷·max(|g|, |ĝ|) + atol], [el backward no coincide con la derivada del forward],
+  [Correcto], [en los demás casos], [coincide dentro de la resolución],
+) <tab:estados>
 
-Un tensor es FAIL si algún elemento falla, INCONCLUSIVE si ninguno es concluyente y PASS en otro caso. La tabla H2 añade el *margen* = máx |g − ĝ| / (10⁻⁷·max(|g|, |ĝ|) + atol) sobre los elementos concluyentes: menor que 1 aprueba, y el valor mide qué tan cerca del umbral quedó cada módulo.
-
-*Por qué hacen falta tres estados* (bitácora, casos 12, 13, 3 y 2):
-- *Caso 12.* Con f(x) = x + 10¹² y un backward erróneo que devuelve 0, la primera versión daba error 0.0 y aprobaba. El espaciado de float64 en 10¹² (≈ 1.2·10⁻⁴) es mayor que h = 10⁻⁵: f(x + h) y f(x − h) se redondean al mismo valor y ĝ = 0. La diferencia centrada no puede ver el error, y contar como exactas las diferencias bajo atol era un fallo del verificador. Ahora ese caso es INCONCLUSIVE, y su contraparte resoluble, un backward que devuelve 0.999·g, es FAIL.
-- *Caso 13.* Con M = |L|, un módulo correcto (`Wk.b` de la atención) daba FAIL: L = Σ f·G tiene cancelaciones y |L| subestima el redondeo. En 40 semillas el ruido llegó a 3.6·atol; con la masa L1 la razón máxima fue 0.24.
-- *Caso 3.* En BatchNorm/LayerNorm aparecían elementos con r ≈ 10⁻³ y g ≈ 7·10⁻⁷: el redondeo (≈ 4·10⁻⁹) supera a |g − ĝ| = 1.1·10⁻⁹. Por eso la tabla H2 muestra el margen además de la Ec. 14 pura.
-- *Caso 2.* ∂L/∂b_K = 0 exactamente, por una invariancia de la softmax (@sec:atencion). Sale INCONCLUSIVE y un test aparte verifica |g| < 10⁻¹².
+El tercer estado no fue un refinamiento estético, sino la corrección de un fallo del propio verificador. En una prueba con f(x) = x + 10¹² y un backward erróneo que devolvía cero, la primera versión informaba un error de 0.0 y aprobaba (bitácora, caso 12). Lo que ocurría es que el espaciado de float64 en 10¹² es de aproximadamente 1.2·10⁻⁴, mayor que h, de modo que f(x + h) y f(x − h) se redondean al mismo valor y la diferencia centrada no puede ver el error. Contar como exactas las diferencias bajo atol convertía esa ceguera en una aprobación; con el estado inconcluso, en cambio, el caso deja de aprobar, mientras que su contraparte resoluble, un backward que devuelve 0.999·g, se detecta como fallo. Algo parecido sucedió con la definición de M, pues con M = |L| un módulo correcto llegó a fallar, ya que L tiene cancelaciones y |L| subestima el redondeo; con la masa Σ|f·G|, la razón máxima entre el ruido y la tolerancia fue de 0.24 en 40 semillas (caso 13).
 
 === Controles negativos
 
-Un verificador que siempre aprueba no demuestra nada. `tests/test_components.py` planta dos errores y exige que el _gradient checking_ los detecte:
-- `BuggyTanh`: la derivada es g·(1 − a) en lugar de g·(1 − a²), un cuadrado olvidado. La prueba exige un error mayor que 10⁻³ en la entrada.
-- `BuggyLinear`: el gradiente de entrada se multiplica por 0.999, un error de *0.1 %*. La prueba exige un error mayor que 10⁻⁴ en la entrada y menor que 10⁻⁷ en W: el verificador señala la entrada defectuosa y deja pasar el gradiente de W, que es correcto.
+Un verificador que siempre aprueba no demuestra nada, de modo que las pruebas incluyen dos errores plantados a propósito. En el primero, una tanh cuya derivada omite el cuadrado, el verificador detecta errores mayores que 10⁻³ en la entrada. En el segundo, una capa lineal cuyo gradiente de entrada está multiplicado por 0.999, lo que equivale a un error de solo 0.1 %, el verificador señala la entrada defectuosa y, al mismo tiempo, deja pasar el gradiente de W, que es correcto.
 
-=== Qué detecta y qué no detecta
+=== Alcance de la verificación
 
-*Detecta el error de la LSTM* (bitácora, caso 1; detalle en @sec:lstm). En el backward se intercambiaron las derivadas de la celda: `di = dc*i` y `dg = dc*g`, cuando por la Ec. 27 ∂c/∂i = g y ∂c/∂g = i. El _gradient checking_ dio r ≈ 1.9 en W, b y la entrada, incluso con T = 1.
-
-*No detecta* errores de estado, de formas, de modos train/eval ni de estabilidad numérica con valores extremos: solo prueba que `backward` es la derivada de `forward` con entradas normales, y no valida que `forward` sea la función correcta. Para eso están `tests/test_casos_limite.py` y `tests/test_casos_limite_2.py` (bitácora, casos 6–11 y 15–20) y las comparaciones con referencias, como `test_conv2d_matches_naive_loop`.
+La verificación detectó el único error de una propagación hacia atrás que apareció en el proyecto, en la LSTM, donde las derivadas de dos compuertas estaban intercambiadas; el caso se analiza en la @sec:lstm. No obstante, la verificación numérica solo comprueba que `backward` es la derivada de `forward` con entradas normales, y no que `forward` calcule la función correcta. Tampoco detecta errores de estado, de formas, de modos de entrenamiento y evaluación ni de estabilidad numérica con valores extremos. Para cubrir esos casos existen las pruebas de casos límite, que encontraron quince de los veinte casos de la bitácora, y las comparaciones con implementaciones de referencia, como la convolución escrita con bucles anidados.
 
 == Resultados de los hitos H1 y H2
 
-=== H2: todos los `backward` superan el _gradient checking_ <sec:h2>
+=== Verificación de todos los módulos (hito H2) <sec:h2>
 
-Fuente: `results/gradcheck.md` y `results/gradcheck.json` (`manual_seed(1234)`, float64, h = 10⁻⁵). La tabla completa, con los 25 casos, está en el @anexo-a.
+Los 25 casos verificados, que comprenden 21 módulos o composiciones, 3 pérdidas y una red convolucional completa con su pérdida, aprueban la verificación, con 83 tensores revisados y ningún fallo (`results/gradcheck.md`; la tabla completa está en el @anexo-a). Los únicos tres tensores inconclusos corresponden al sesgo de la proyección de claves en la atención, cuyo gradiente es exactamente cero por una propiedad de la softmax que se explica en la @sec:atencion.
 
-*Resultado: 25/25 módulos PASS* (21 módulos o composiciones, 3 pérdidas y la CNN completa con entropía cruzada), 83 tensores verificados y 0 FAIL. Tres tensores son INCONCLUSIVE: el sesgo de W_K de la atención en `MultiHeadAttention`, en su versión causal y dentro de `TransformerBlock`, con gradiente cero por estructura.
+El margen más alto es 0.35, en BatchNorm2d, seguido de 0.28 en LayerNorm, 0.19 en BatchNorm1d durante el entrenamiento y 0.18 en el bloque Transformer, mientras que todos los demás casos quedan en 0.10 o menos; la LSTM corregida, por ejemplo, tiene un margen de 0.08. Si se aplicara la Ec. 14 sin la tolerancia de redondeo, 22 de los 25 casos seguirían por debajo de 10⁻⁷. Los tres restantes son módulos de normalización con algún elemento de gradiente diminuto, donde domina el redondeo, de modo que su error relativo puro alcanza valores entre 1.5·10⁻⁴ y 2.6·10⁻³ aunque su margen sea menor que 1 y el mayor error absoluto de toda la tabla sea de apenas 1.6·10⁻⁹. Por último, ReLU, Dropout y MaxPool2d tienen elementos individuales bajo la resolución numérica, que corresponden a posiciones cuyo gradiente es exactamente cero, como las unidades ReLU con preactivación negativa o las posiciones de una ventana que no son el máximo.
 
-- *Margen* (menor que 1 aprueba): el máximo es 0.35 (BatchNorm2d), seguido de 0.28 (LayerNorm), 0.19 (BatchNorm1d en entrenamiento) y 0.18 (TransformerBlock pre-LN); el resto queda en 0.10 o menos. La LSTM corregida tiene 0.08.
-- *Ec. 14 pura.* En 22 de 25 filas es ≤ 10⁻⁷ (el mayor, 9.9·10⁻⁸, en TransformerBlock pre-LN). La superan BatchNorm1d en entrenamiento (2.6·10⁻³), BatchNorm2d (1.5·10⁻³) y LayerNorm (1.5·10⁻⁴): son elementos con |g| diminuto, donde domina el redondeo (caso 3), y su margen es menor que 1. El mayor |g − ĝ| de toda la tabla es 1.6·10⁻⁹ (BatchNorm2d).
-- *Bajo resolución* (g = ĝ ≈ 0; el tensor sigue en PASS): ReLU, 16/30 elementos de la entrada; Dropout, 10/24; MaxPool2d, 72/96. Son posiciones con gradiente 0: ReLU con z < 0, unidades descartadas por el _dropout_ y elementos de la ventana que no son el máximo.
+=== Perceptrón multicapa en MNIST (hito H1) <sec:h1>
 
-=== H1: MLP en MNIST con exactitud de prueba ≥ 98 % <sec:h1>
+Para el hito H1 se entrenó un perceptrón multicapa con capas de 784, 512, 256 y 10 unidades (535,818 parámetros), inicialización He en las capas ocultas y Xavier en la de salida, ReLU y _dropout_ con probabilidad de conservación 0.8 tras cada capa oculta. El entrenamiento usó entropía cruzada fusionada, AdamW con η = 10⁻³ y decaimiento desacoplado de 10⁻⁴, lotes de 128 ejemplos, 15 épocas, un planificador con una época de calentamiento seguida de un coseno hasta cero, parada temprana con paciencia de 5 épocas y semilla 0. Los datos se dividieron en 55,000 imágenes de entrenamiento, 5,000 de validación y 10,000 de prueba.
 
-*Configuración* (`experiments/exp_mnist_mlp.py` y `config` de `results/h1_mnist_mlp.json`): MLP 784–512–256–10 con He normal en las capas ocultas, Xavier normal en la salida, ReLU y `Dropout(p_keep = 0.8)` tras cada capa oculta; 535,818 parámetros. Entropía cruzada fusionada, AdamW (η = 10⁻³, _weight decay_ desacoplado 10⁻⁴), lote 128, 15 épocas, `WarmupCosine` (una época de calentamiento y coseno hasta 0, por iteración), `EarlyStopping(patience = 5)` sobre la exactitud de validación y semilla 0. Datos: 55,000 imágenes de entrenamiento, 5,000 de validación y 10,000 de prueba.
-
-*Resultado: exactitud de prueba 98.39 %* (pérdida de prueba 0.0588). H1 se cumple: supera el 98 % exigido en 0.39 puntos. La mejor exactitud de validación es 98.18 % (época 12), y el modelo evaluado en prueba es el restaurado de esa época: la prueba no se usó para elegirlo. La parada temprana no se activó y se completaron las 15 épocas.
+El modelo alcanzó una exactitud de prueba de 98.39 %, con una pérdida de prueba de 0.0588, de modo que H1 se cumple con 0.39 puntos de holgura (`results/h1_mnist_mlp.json`). La mejor exactitud de validación, de 98.18 %, se obtuvo en la época 12, y el modelo evaluado en prueba es precisamente el de esa época, restaurado por la parada temprana, por lo que el conjunto de prueba no intervino en su elección. La @tab:h1 y la @fig:h1 muestran la evolución del entrenamiento.
 
 #tabla(
-  [Evolución de H1 por época (`history` de `results/h1_mnist_mlp.json`; entrenamiento en línea, con _dropout_ activo).],
+  [Evolución de H1 por época. Las métricas de entrenamiento se miden en línea, con _dropout_ activo.],
   columns: 6,
   align: (center, right, right, right, right, right),
   [*Época*], [*Pérdida entren.*], [*Exactitud entren.*], [*Pérdida val.*], [*Exactitud val.*], [*η al final*],
@@ -165,11 +141,8 @@ Fuente: `results/gradcheck.md` y `results/gradcheck.json` (`manual_seed(1234)`, 
   [8], [0.0249], [99.19 %], [0.0709], [98.06 %], [5.00·10⁻⁴],
   [12], [0.0091], [99.74 %], [0.0674], [98.18 %], [1.09·10⁻⁴],
   [15], [0.0063], [99.85 %], [0.0683], [98.18 %], [0],
-)
+) <tab:h1>
 
-#fig("h1_mnist_mlp_curvas.png", [Hito H1: pérdida y exactitud por época del MLP en MNIST (entrenamiento y validación).], width: 85%)
+#fig("h1_mnist_mlp_curvas.png", [Hito H1. Pérdida y exactitud por época del perceptrón multicapa en MNIST, en entrenamiento y validación.], width: 85%) <fig:h1>
 
-*Interpretación.*
-- *El sistema completo funciona.* H1 recorre el núcleo entero (capa densa, ReLU, _dropout_, entropía cruzada fusionada, AdamW, planificador, `fit` y cargador). No busca el mejor MLP: es la comprobación mínima de la fase 1.
-- *Sobreajuste moderado.* La exactitud de entrenamiento en línea llega a 99.85 % y la de validación a 98.18 % en la época 15, una brecha de 1.67 puntos. Desde la época 5 la pérdida de validación se mantiene entre 0.0661 y 0.0749, mientras la de entrenamiento baja hasta 0.0063. El _dropout_ y el decaimiento de 10⁻⁴ no la eliminan; la regularización se estudia en @sec:regularizacion.
-- *Fashion-MNIST con el mismo MLP* (`results/h1_fashion_mlp.json`, misma configuración y semilla): 89.58 % de exactitud de prueba (pérdida 0.2983), con mejor validación 90.56 % (época 15). Sirve de referencia para la CNN de @sec:cnn.
+Este resultado no pretende ser el mejor perceptrón posible, sino la comprobación mínima de que el sistema completo funciona, pues recorre la capa densa, ReLU, el _dropout_, la pérdida fusionada, AdamW, el planificador, `fit` y el cargador de datos. Las curvas revelan, además, un sobreajuste moderado. La exactitud de entrenamiento llega a 99.85 % mientras que la de validación se estabiliza en 98.18 %, y desde la quinta época la pérdida de validación oscila entre 0.0661 y 0.0749 aunque la de entrenamiento siga bajando hasta 0.0063. Ni el _dropout_ ni el decaimiento eliminan esa brecha, cuestión que se estudia en la @sec:regularizacion. Con la misma configuración y semilla, el perceptrón obtiene 89.58 % en Fashion-MNIST (`results/h1_fashion_mlp.json`), cifra que sirve de referencia para la red convolucional de la @sec:cnn.
