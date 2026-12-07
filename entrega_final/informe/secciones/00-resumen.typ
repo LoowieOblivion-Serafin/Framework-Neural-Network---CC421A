@@ -1,0 +1,9 @@
+#heading(numbering: none, outlined: true)[Resumen]
+
+Este informe presenta _dlcero_, un framework de redes neuronales escrito desde cero en Python con NumPy, sin bibliotecas de aprendizaje profundo ni de diferenciación automática. Cada módulo implementa `forward` y un `backward` derivado a mano como producto vector–Jacobiano, y cada derivación de la teoría del avance tiene su archivo en el código. El framework cubre capas densas, convolucionales, de agrupamiento, recurrentes (RNN y LSTM), de atención multi-cabeza y de normalización; las pérdidas habituales; siete optimizadores con tres planificadores; y las técnicas de regularización estudiadas.
+
+La corrección se verificó con _gradient checking_ en doble precisión, con tres estados por elemento (correcto, falla, inconcluso). *Hito H2:* los 25 módulos, pérdidas y redes compuestas aprueban, con 83 tensores verificados y ningún fallo; el margen máximo frente al umbral es 0.35. El verificador encontró un error real: las derivadas de dos compuertas de la LSTM estaban intercambiadas. *Hito H1:* un perceptrón multicapa alcanza 98.39 % de exactitud de prueba en MNIST (se exigía 98 %).
+
+Los experimentos confirman las predicciones teóricas principales. Solo la inicialización con $chi = 1$ (He, para ReLU) mantiene estable la varianza a lo largo de 50 capas; $cal(N)(0, 1)$ la lleva a $10^120$. Con λ = 10⁻², Adam con L2 acoplada pierde 3 puntos en MNIST (94.73 %) y AdamW no pierde nada (97.69 %). Con 2,000 ejemplos, la combinación de _dropout_, L2 y aumento de datos reduce la brecha de generalización de 6.95 a 2.05 puntos. Una red convolucional pequeña obtiene 98.89 % en MNIST, 91.20 % en Fashion-MNIST y 65.87 % en CIFAR-10 (subconjunto de 20,000 imágenes). En _tiny Shakespeare_, con 600 iteraciones, la RNN (1.952 nats) y el Transformer (1.967) empatan y la LSTM queda atrás (2.112). Todas las cifras se leen de los archivos JSON de `results/` del repositorio.
+
+#pagebreak()

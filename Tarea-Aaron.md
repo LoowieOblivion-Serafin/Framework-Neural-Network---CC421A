@@ -40,10 +40,10 @@ python -m pytest -q tests                 # debe decir: 110 passed
   python experiments/comparar_recorte.py                    # -> results/figures/exp_char_rnn_recorte.png
   ```
   `comparar_recorte.py` imprime cuántas iteraciones superaron |g| > 1, es decir, en cuántas actuó el recorte. **Si dice que el recorte no actuó**, las dos corridas son iguales y la figura no muestra nada: avísale a Álvaro el mismo día. Con AdamW y warmup el paso ya está amortiguado, así que puede pasar. En ese caso prueben subir `--lr` (por ejemplo `--lr 1e-2`) **en las dos corridas** o cuenten en la exposición que con Adam la explosión no apareció.
-- [ ] Pásale a Álvaro `results/figures/exp_char_rnn_recorte.png` (o dile que haga `git pull`) antes del sábado.
+- [x] Pásale a Álvaro `results/figures/exp_char_rnn_recorte.png` (o dile que haga `git pull`) antes del sábado. (La figura está en el repo; al final Álvaro usó `exp_bptt_gradiente.png` y el recorte se muestra en el bloque 3.)
 - [x] **Importante:** los `results/exp_char_*.json` que hay ahora en el repo son pruebas con un texto de respaldo, no con Shakespeare. Después de cada corrida abre el JSON y comprueba que el campo `"corpus"` **ya no dice "respaldo"**.
 - [x] Si tarda demasiado, baja `--iters` (por defecto 600), pero usa **el mismo valor en los tres modelos** para que la comparación sea justa.
-- [ ] Haz `git push` de los JSON de Shakespeare **hoy**: Jarem arma la tabla final con `final_val_loss` de cada JSON (también el de `exp_char_rnn_noclip.json`), y solo puede usar cifras que estén en `results/`.
+- [x] Haz `git push` de los JSON de Shakespeare **hoy** (commit `27af405`): Jarem arma la tabla final con `final_val_loss` de cada JSON (también el de `exp_char_rnn_noclip.json`), y solo puede usar cifras que estén en `results/`.
 
 ## 3. Lo que tienes que poder explicar sin mirar el código
 
@@ -62,8 +62,8 @@ Preguntas probables que respondes tú:
 
 ## 4. Informe y exposición
 
-- [ ] **Tu sección del informe (sábado 5):** optimizadores, planificadores, atención y Transformer, más la comparación RNN / LSTM / Transformer en Shakespeare.
-- [ ] **Tus diapositivas (domingo 6):** bloque 3, con `fig4_optimizadores_cuadratica.png`, `exp_optimizadores_mnist.png` y las nuevas `exp_char_*.png`. La figura del recorte la muestra Álvaro en el bloque 2; tú solo la mencionas, para no repetir.
+- [x] **Tu sección del informe (sábado 5):** (`docs/INFORME_SECCION_AARON.md`, integrada en `entrega_final/informe/`) optimizadores, planificadores, atención y Transformer, más la comparación RNN / LSTM / Transformer en Shakespeare.
+- [x] **Tus diapositivas (domingo 6):** (`entrega_final/diapositivas/`) bloque 3, con `fig4_optimizadores_cuadratica.png`, `exp_optimizadores_mnist.png` y las nuevas `exp_char_*.png`. La figura del recorte la muestra Álvaro en el bloque 2; tú solo la mencionas, para no repetir.
 - [ ] Ensayo general del domingo, cronometrado.
 
 ## 5. Cómo subir tu trabajo
