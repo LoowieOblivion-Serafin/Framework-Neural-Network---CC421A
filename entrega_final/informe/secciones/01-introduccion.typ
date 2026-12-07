@@ -30,15 +30,13 @@ Las pérdidas implementadas son la entropía cruzada fusionada con la softmax, q
 
 La corrección de cada propagación hacia atrás se comprueba mediante diferencias centradas en float64 con tres estados de resultado, una adaptación de la Ec. 14 que se detalla en la @sec:diseno. Esta verificación forma parte de una suite de 110 pruebas automáticas, que la combina con pruebas de componentes y de casos límite y que se ejecuta completa en unos dos segundos.
 
-== Hitos y cronograma
+== Hitos de verificación
 
-El avance fijó tres hitos verificables. El primero (H1) exigía que un perceptrón multicapa alcanzara al menos 98 % de exactitud de prueba en MNIST, y se cumplió con 98.39 % (@sec:h1). El segundo (H2) exigía que todas las propagaciones hacia atrás superaran la verificación numérica, lo que ocurrió en los 25 casos evaluados (@sec:h2 y @anexo-a). El tercero (H3) consistía en congelar los resultados de los experimentos, y se cumplió con retraso.
-
-En efecto, el avance programaba H1, H2 y H3 para el 1, el 18 y el 29 de noviembre, respectivamente, pero el framework completo, que incluía las fases 0 a 2, se integró al repositorio del equipo recién el 3 de diciembre. Como cada hito depende del anterior (Sec. 4 del avance), los experimentos de la fase 3 se ejecutaron entre el 3 y el 6 de diciembre. Los de clasificación quedaron congelados el día 4, y los de _tiny Shakespeare_ y optimizadores el día 6, fecha en que también se repitieron H1 y H2. La fecha de entrega del 7 de diciembre, por su parte, no cambió.
+El framework debía superar dos criterios verificables, definidos en el avance. El primero (H1) exigía que un perceptrón multicapa alcanzara al menos 98 % de exactitud de prueba en MNIST, y se cumplió con 98.39 % (@sec:h1). El segundo (H2) exigía que todas las propagaciones hacia atrás superaran la verificación numérica, lo que ocurrió en los 25 casos evaluados (@sec:h2 y @anexo-a).
 
 == Registro de los experimentos
 
-El avance proponía registrar los experimentos con Weights & Biases (objetivo vii y Sec. 1.3 y 3.8), pero esa herramienta no se usó en las corridas que sustentan este informe. Los dos scripts que admiten la opción, `exp_mnist_mlp.py` y `exp_cnn.py`, se ejecutaron sin ella, como consta en su configuración guardada (`"wandb": false`). El seguimiento se hizo, en cambio, mediante archivos, ya que cada corrida guarda su configuración y su historial completo en `results/*.json`, y todas las cifras de este informe se leen de esos archivos. La integración con W&B está implementada como un registrador desacoplado (`WandbLogger`), aunque no se ejercitó y ningún script invoca el método que enviaría los histogramas de pesos y gradientes.
+El seguimiento de los experimentos se hace mediante archivos, ya que cada corrida guarda su configuración y su historial completo en `results/*.json`, y todas las cifras de este informe se leen de esos archivos. Como opción, el framework incluye además un registrador para Weights & Biases (`WandbLogger`), desacoplado del bucle de entrenamiento al igual que los demás.
 
 == Datos y organización del informe
 

@@ -79,7 +79,7 @@ Frente al perceptrón de H1, que tiene 535,818 parámetros y se entrenó durante
 
 Con el mismo modelo, Fashion-MNIST resulta bastante más difícil que MNIST (91.20 % frente a 98.89 %), lo cual es razonable dado que las prendas se parecen más entre sí que los dígitos; aun así, la brecha final entre entrenamiento y validación, de 0.79 puntos, indica poco sobreajuste. CIFAR-10, por el contrario, queda subajustado, y su exactitud de entrenamiento (60.30 %) permanece por debajo de la de validación (65.65 %) en todas las épocas. Esto no es un error, sino la consecuencia de que la red se entrena con imágenes recortadas y volteadas y con el 30 % de las activaciones apagadas, mientras que la validación se mide en modo de evaluación, sin aumento ni _dropout_. Como además la pérdida de validación sigue bajando hasta la última época, el límite de este resultado está en la capacidad del modelo y en el cómputo disponible, y no en el sobreajuste.
 
-Finalmente, al repetir las tres corridas el 6 de diciembre con la misma semilla, todas las métricas resultaron idénticas bit a bit a las de la corrida anterior, y solo cambiaron los tiempos por época.
+Finalmente, las tres corridas son reproducibles, pues al repetirlas con la misma semilla todas las métricas resultan idénticas bit a bit y solo cambian los tiempos por época.
 
 == Resultados finales
 

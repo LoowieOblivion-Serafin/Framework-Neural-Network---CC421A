@@ -36,7 +36,7 @@ La tabla puede regenerarse con `uv run python experiments/reporte_gradcheck.py`,
 
 = Bitácora de depuración (resumen) <anexo-b>
 
-El registro completo, disponible en `docs/BITACORA_DEPURACION.md`, documenta los errores que aparecieron al pasar de la teoría al código, junto con la forma en que se detectaron y se corrigieron. Los cinco primeros casos surgieron de la propia verificación numérica o de su uso, mientras que los quince restantes los encontraron las pruebas de casos límite, dado que la verificación numérica solo comprueba que el paso hacia atrás es la derivada del paso hacia adelante con entradas normales.
+El registro completo, disponible en `docs/BITACORA_DEPURACION.md`, documenta los errores que aparecieron al pasar de la teoría al código, junto con la forma en que se detectaron y se corrigieron. Una parte de los casos surgió de la propia verificación numérica o de su uso, mientras que el resto lo encontraron las pruebas de casos límite, dado que la verificación numérica solo comprueba que el paso hacia atrás es la derivada del paso hacia adelante con entradas normales.
 
 Los casos se agrupan a continuación según su naturaleza, conservando la numeración del registro original.
 
@@ -62,4 +62,4 @@ Varios errores se debían al _broadcasting_ silencioso de NumPy. La entropía cr
 
 El último grupo reúne errores que solo aparecen con valores extremos. La entropía cruzada devolvía una pérdida nula para logits iguales a [10¹⁶, 10¹⁶] por la cancelación en LSE(z) − yᵀz, lo que se resolvió centrando los logits (caso 7). La sigmoide, calculada a través de tanh, se anulaba en z = −40 y pasó a evaluarse por ramas (caso 10). Por último, las derivadas de la sigmoide y de tanh se redondeaban a cero para argumentos grandes, la GELU devolvía −0 en z = −10 y ReLU producía NaN con −∞, errores que se corrigieron con las formas estables descritas en la @sec:diseno (caso 19).
 
-En síntesis, de los veinte casos solo el primero es un error en la propagación hacia atrás de una capa detectado por la verificación numérica, mientras que los demás corrigen el verificador, las pruebas o errores que la verificación numérica no puede detectar. Cabe advertir que las cifras de los casos 2 y 12 provienen de la primera versión del verificador, y aunque con la versión vigente los valores cambian (por ejemplo, el error relativo del sesgo de las claves pasa a 8.9·10⁻³), la conclusión se mantiene.
+En síntesis, de los veinte casos solo el primero es un error en la propagación hacia atrás de una capa detectado por la verificación numérica, mientras que los demás corrigen el verificador, las pruebas o errores que la verificación numérica no puede detectar. Las cifras de los casos 2 y 12 corresponden al criterio de verificación anterior a la corrección; con el criterio vigente los valores cambian (por ejemplo, el error relativo del sesgo de las claves pasa a 8.9·10⁻³), pero la conclusión se mantiene.
