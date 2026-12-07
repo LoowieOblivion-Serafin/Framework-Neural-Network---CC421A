@@ -19,8 +19,8 @@ pip install -r requirements.txt
 python -m pytest -q tests                 # debe decir: 110 passed
 ```
 
-- [ ] `110 passed` en tu PC.
-- [ ] Vuelve a correr tus dos experimentos para que las cifras sean tuyas (el de varianza usa datos sintéticos; el de regularización descarga MNIST la primera vez):
+- [x] `110 passed` en tu PC.
+- [x] Vuelve a correr tus dos experimentos (06/12: las cifras salieron idénticas a las tablas del punto 2) para que las cifras sean tuyas (el de varianza usa datos sintéticos; el de regularización descarga MNIST la primera vez):
   ```powershell
   python experiments/exp_varianza.py
   python experiments/exp_regularizacion.py --download
@@ -94,14 +94,19 @@ python -m pytest -q tests                 # debe decir: 110 passed
 
 ## 3. Guion del bloque 2 (5 minutos)
 
+Diapositivas: 6, de estilo ejecutivo (el archivo `.pptx` no se versiona; se le pasa a Amir). El guion completo de cada una está en las **notas del orador**.
+
 | Tiempo | Diapositiva | Qué dices | Apoyo |
 |---|---|---|---|
-| 5:00–6:15 | 1. Inicialización | χ = n·Var[W]·c_σ; N(0, 1) explota a 10¹²⁰, Xavier se apaga con ReLU, He se mantiene estable | `fig3_varianza_profundidad.png` |
-| 6:15–7:15 | 2. RNN y BPTT | Producto de Jacobianos (Ec. 26) → explosión o desvanecimiento; el recorte solo arregla la explosión | `exp_char_rnn_recorte.png` (de Aarón) |
-| 7:15–8:30 | 3. LSTM y su bug | Camino aditivo, sesgo de olvido = 1; **el bug di/dg que encontró el gradcheck** (tabla de las 4 compuertas) | `docs/BITACORA_DEPURACION.md`, caso 1 |
-| 8:30–10:00 | 4. Regularización | Tabla de brechas; aumento + dropout + L2: brecha de 6.95 % → 2.05 % | `exp_regularizacion.png` + tabla |
+| 5:00–5:20 | 1. Portada | Las tres ideas de la sección | — |
+| 5:20–6:25 | 2. La varianza debe conservarse | Teorema 2: Ec. 15 (adelante) y Ec. 16 (atrás); por qué 𝔼[a²] y no Var[a] | — |
+| 6:25–7:15 | 3. Tres esquemas, una condición | Factor = 1 → LeCun (1/n_in), He (2/n_in), Xavier (2/(n_in+n_out)); versión uniforme; W_hh ortogonal | Tabla 5 |
+| 7:15–8:05 | 4. Solo sobrevive χ = 1 | Ec. 17: N(0, 1) explota a 10¹²⁰, Xavier se apaga con ReLU, He se mantiene estable | `fig3_varianza_profundidad.png` |
+| 8:05–9:10 | 5. La RNN multiplica, la LSTM suma | Ec. 26 vs Ec. 27: a 59 pasos 10⁻²⁰ (RNN, ‖W_hh‖ = 0.5) frente al 4 % (LSTM, b_f = 1); el bug de la LSTM que encontró el gradient checking | `exp_bptt_gradiente.png`, `docs/BITACORA_DEPURACION.md` caso 1 |
+| 9:10–10:00 | 6. Regularizar es cerrar la brecha | Brechas; aumento + dropout + L2: de 6.95 a 2.05 puntos; paso a Aarón | `exp_regularizacion.json` |
 
-- [ ] Arma las 4 diapositivas y pásaselas a Amir el domingo por la mañana, para que las una al archivo común.
+- [x] Diapositivas armadas. Pásaselas a Amir para que las una al archivo común.
+- [x] Experimento nuevo para la diapositiva 5: `experiments/exp_bptt_gradiente.py` (sin datos; mide con el backward del framework cuánta señal del gradiente llega a cada paso).
 - [ ] Cronométrate: 5 minutos exactos. Si te pasas, recorta la parte de la RNN (Aarón también habla de recorte).
 
 ## 4. Preguntas probables que respondes tú
@@ -120,9 +125,10 @@ python -m pytest -q tests                 # debe decir: 110 passed
 
 Como los demás, **escribes tu propia sección** (Fase 4 del avance) y se la pasas a Amir, que la integra al documento común.
 
-- [ ] **Tu sección (borrador el sábado 5 por la mañana):** inicialización, RNN/LSTM y regularización. El material ya está en el repo: el punto 2 de este archivo, `docs/BITACORA_DEPURACION.md` (caso 1), `results/exp_varianza.json`, `results/exp_regularizacion.json` y las figuras `fig3_varianza_profundidad.png`, `exp_regularizacion.png` y `exp_char_rnn_recorte.png`.
-- [ ] **Introducción, resumen y conclusiones del informe** (nadie más los tiene asignados). Resumen e introducción: objetivo del proyecto, qué se implementó y los hitos H1, H2 y H3. Conclusiones: qué predicciones de la teoría se confirmaron (varianza, optimizadores, regularización) y qué no. Las cifras las tomas de `results/RESULTADOS_FINALES.md` (Jarem) y de las secciones de los demás; las limitaciones las escribe Jarem. Entrégaselos a Amir el sábado 5 por la noche.
-- [ ] Revisa que todas las cifras que escribas salgan de `results/`.
+- [x] **Tu sección** y el resumen, la introducción y las conclusiones: redactados; se entregan a Amir para el documento común.
+- **Lo que se pedía en la sección (borrador el sábado 5 por la mañana):** inicialización, RNN/LSTM y regularización. El material ya está en el repo: el punto 2 de este archivo, `docs/BITACORA_DEPURACION.md` (caso 1), `results/exp_varianza.json`, `results/exp_regularizacion.json` y las figuras `fig3_varianza_profundidad.png`, `exp_regularizacion.png` y `exp_char_rnn_recorte.png`.
+- [x] **Introducción, resumen y conclusiones del informe** (nadie más los tiene asignados). Resumen e introducción: objetivo del proyecto, qué se implementó y los hitos H1, H2 y H3. Conclusiones: qué predicciones de la teoría se confirmaron (varianza, optimizadores, regularización) y qué no. Las cifras las tomas de `results/RESULTADOS_FINALES.md` (Jarem) y de las secciones de los demás; las limitaciones las escribe Jarem. Entrégaselos a Amir el sábado 5 por la noche.
+- [x] Revisa que todas las cifras que escribas salgan de `results/`.
 
 ## 6. Cómo subir tu trabajo
 

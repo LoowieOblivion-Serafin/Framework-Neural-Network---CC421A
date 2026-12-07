@@ -1,7 +1,8 @@
 {
   "config": {
     "n_train": 2000,
-    "epochs": 60
+    "epochs": 60,
+    "download": false
   },
   "results": {
     "Sin regularización": {
