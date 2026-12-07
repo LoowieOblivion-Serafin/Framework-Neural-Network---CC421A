@@ -450,7 +450,7 @@
 #grid(
   columns: (1.3fr, 1fr),
   align: horizon,
-  lienzo(escala: 1.1cm, {
+  lienzo(escala: 0.92cm, {
     import draw: *
     // Carril de la celda.
     line((0, 4), (10.4, 4), stroke: 2.4pt + granate, mark: (end: ">", fill: granate))
@@ -485,11 +485,26 @@
   [
     $ c_t = f dot.o c_(t-1) + i dot.o g $
     $ h_t = o dot.o tanh(c_t) $
-    #v(0.4em)
     #std.align(center, text(fill: granate, weight: "bold")[$ (partial c_t) / (partial c_(t-1)) = f $])
-    #nota[La derivada a lo largo del cell state \ no pasa por $W_h$. Con $f$ cerca de 1 \ el gradiente cruza casi intacto.]
+    #nota[No pasa por $W_h$. Con $f$ cerca de 1 \ el gradiente cruza casi intacto.]
   ],
 )
+#v(0.2em)
+#let compuerta(eq, nombre, papel) = block(width: 100%, fill: luma(244), inset: 6pt, radius: 5pt,
+  std.align(center)[#text(size: 17pt, eq) \ #text(size: 12pt, weight: "bold", nombre) \ #text(size: 12pt, fill: suave, papel)])
+#grid(
+  columns: 4 * (1fr,),
+  column-gutter: 0.6em,
+  compuerta($f = sigma(z_f)$, [forget gate], [cuánto conservar de $c_(t-1)$]),
+  compuerta($i = sigma(z_i)$, [input gate], [cuánto escribir]),
+  compuerta($g = tanh(z_g)$, [candidato], [qué escribir]),
+  compuerta($o = sigma(z_o)$, [output gate], [cuánto mostrar en $h_t$]),
+)
+#v(0.2em)
+#std.align(center, text(size: 13pt, fill: suave)[
+  $z_k = W_k [h_(t-1), x_t] + b_k$ con pesos propios por compuerta, y $b_f = 1$ al iniciar. \
+  $sigma(z) = 1 \/ (1 + e^(-z)) in (0, 1)$ actúa como interruptor y $tanh in (-1, 1)$ da el contenido.
+])
 
 == En la atención cada posición mira hacia atrás con pesos aprendidos
 

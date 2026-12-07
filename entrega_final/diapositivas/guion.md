@@ -109,11 +109,15 @@ transpuesta, y eso produce el vanishing gradient.
 
 **[10] La LSTM guarda su memoria en una celda que se actualiza sumando.**
 La LSTM resuelve ese problema con un cell state, que es la línea roja de arriba. Hay cuatro
-gates. La forget gate f decide cuánto conservar, la input gate i y el candidato g deciden
-qué agregar, y la output gate o decide qué mostrar. La clave es que el cell state se
-actualiza sumando. Por eso la derivada de una celda respecto de la anterior es solo f y no
-pasa por W h. Si f está cerca de 1, el gradiente cruza muchos pasos casi intacto. Por eso
-inicializamos el bias de la forget gate en 1.
+gates, y las cuatro reciben lo mismo, el hidden state anterior junto con la entrada, cada
+una con sus propios pesos. Tres usan sigmoide, que da valores entre 0 y 1 y funciona como un
+interruptor. La forget gate f decide cuánto conservar de la memoria anterior, la input gate
+i decide cuánto escribir y la output gate o decide cuánto de la memoria mostrar en h t. El
+candidato g usa tangente hiperbólica, entre menos 1 y 1, porque es el contenido que se
+escribe. La clave es que el cell state se actualiza sumando, f por la celda anterior más i
+por g. Por eso la derivada de una celda respecto de la anterior es solo f y no pasa por W h.
+Si f está cerca de 1, el gradiente cruza muchos pasos casi intacto. Por eso inicializamos el
+bias de la forget gate en 1.
 
 **[11] En la atención cada posición mira hacia atrás con pesos aprendidos.**
 La atención trabaja distinto. Cada posición genera una query y la compara con las keys de
